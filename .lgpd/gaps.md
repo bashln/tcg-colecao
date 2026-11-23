@@ -15,8 +15,8 @@ Onde a exigência é **lei expressa**, está marcado como (lei). Onde é **boa p
 | Criptografia em trânsito, storage e campos críticos | PARCIAL (lei/prática) | TLS em tudo; AES-GCM no Keystore; backup cifrado opcional; web sem criptografia e Room/IndexedDB em claro | Web storage; avaliar SQLCipher/CryptoKit local (L8) |
 | Trilha de auditoria íntegra e sem PII | GAP (prática) | Sem audit log de operações administrativas; operações de sync são log funcional, não trilha de accountability | `security/audit-logging.md` (L8) |
 | Retenção, bloqueio, backups e propagação | GAP (lei) | `collection_operations` append-only; `sync_conflicts` e `link_plans` nunca purgados | `retention.md` + purge job (L6) |
-| Terceiros por papel + DPAs (Art. 39) | GAP (lei) | Nenhum DPA versionado; papéis apenas inferidos no discovery | `vendors/` + `dpa-template.md` (L5) |
-| Transferência internacional (Res. 32/2026 UE ou Res. 19/2024 SCCs) | GAP (lei) | Supabase verificado em `us-east-1` (EUA), fora da decisão de adequação; TCGdex/TCGplayer e Google a confirmar | SCCs da Res. 19/2024 + DPA por fornecedor (L5) |
+| Terceiros por papel + DPAs (Art. 39) | PARCIAL (lei) | `.lgpd/vendors/audit-2026-11-24.md`: 2 operadores e 6 controladores independentes; DPA da Supabase existe, o da SimpleLogin precisa confirmação | Firmar SCCs/adendo com Supabase; confirmar DPA da SimpleLogin |
+| Transferência internacional (Res. 32/2026 UE ou Res. 19/2024 SCCs) | PARCIAL (lei) | `.lgpd/transfers/international-summary.md`: 6 fluxos internacionais; TCGdex coberto por adequação; Supabase/SimpleLogin pendentes de SCCs | Regularizar contratos e informar na política |
 | Runbook e registro de incidentes de 5 anos (Res. 15/2024) | GAP (lei) | Nenhum runbook, contato ou log de incidentes | `incidents/runbook.md` + `log.md` (L10) |
 | Política de privacidade (Art. 9º) | PARCIAL (lei) | `docs/privacy.md` existe, não é exibida no produto e diverge em Jornada, tessdata e cookies | `policies/privacy-policy-v2.md` + tela no app (L13) |
 | Controles do ECA Digital | PARCIAL (lei) | Triagem feita; app sem interação social, ads ou loot box | Avaliação modulada em `eca-digital.md` (L7) |
@@ -40,7 +40,7 @@ Onde a exigência é **lei expressa**, está marcado como (lei). Onde é **boa p
 7. Corrigir a política e exibi-la no produto: link no cadastro, no Perfil Android e no rodapé web; atualizar Jornada, tessdata local, cookies do WebView, `device_id`, região, controlador e prazo.
 8. Redefinição de senha e troca de e-mail (Art. 18, III) — hoje a correção depende de atendimento manual.
 9. Endurecer o WebView da Liga: negar cookie de terceiro, limpar cookie do domínio ao fechar, bloquear navegação fora de `ligapokemon.com.br`, desabilitar acesso a arquivo.
-10. `lgpd-vendor-audit` + `lgpd-dpa` + `lgpd-international-transfer` (L5): classificar Supabase, TCGdex, TCGplayer, GitHub, Jornada e Liga; obter DPA/SCCs; confirmar região.
+10. `lgpd-vendor-audit` + `lgpd-dpa` + `lgpd-international-transfer` (L5): **concluídos**. Restam ações contratuais: adendo de SCCs brasileiras com a Supabase e confirmação do DPA da SimpleLogin.
 
 ## P2 — maturidade e defesa em profundidade
 

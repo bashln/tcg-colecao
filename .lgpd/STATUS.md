@@ -19,7 +19,7 @@
 - [x] L2 — Data mapping (`.lgpd/data-map.md`)
 - [x] L3 — Legal basis + LIA / melhor interesse (`.lgpd/legal-basis.md`, `.lgpd/lia/a010-operacao.md`)
 - [x] L4 — Encarregado ou canal ATPP (`.lgpd/encarregado.md`; canal concreto pendente de decisão)
-- [ ] L5 — Vendor audit + DPA + transferência internacional
+- [x] L5 — Vendor audit + DPA + transferência internacional (`.lgpd/vendors/`, `.lgpd/transfers/`)
 - [ ] L6 — Retenção/eliminação + anonimização
 - [ ] L7 — ECA Digital + consent ledger (se aplicável)
 - [ ] L8 — Criptografia + audit logging
@@ -39,6 +39,9 @@
 - `.lgpd/legal-basis.md` — base legal por atividade e melhor interesse, 2026-11-24
 - `.lgpd/lia/a010-operacao.md` — LIA do legítimo interesse de operação, 2026-11-24
 - `.lgpd/encarregado.md` — dispensa ATPP e requisitos do canal obrigatório, 2026-11-24
+- `.lgpd/vendors/audit-2026-11-24.md` — papéis, tiers e instrumentos dos 8 fornecedores, 2026-11-24
+- `.lgpd/vendors/dpa-template.md` — checklist de DPA para operadores, 2026-11-24
+- `.lgpd/transfers/international-summary.md` — 6 fluxos internacionais e mecanismos, 2026-11-24
 
 ## Gaps abertos
 
@@ -46,4 +49,4 @@ Ver `.lgpd/gaps.md`. Resumo: 2 P0 abertos (canal privado do titular; runbook de 
 
 ## Próximo passo
 
-L5 — `lgpd-vendor-audit` + `lgpd-dpa` + `lgpd-international-transfer`. Região do Supabase verificada: `us-east-1` (EUA), exige SCCs + DPA. Falta: endereço do canal do titular e confirmação da sede de TCGdex/TCGplayer/Google.
+L6 — `lgpd-retention-erasure` (e `lgpd-anonymization`, provavelmente N/A). Foco: purge de `collection_operations`, `sync_conflicts` resolvidos e `link_plans` expirados, com teste no harness. Ações contratuais do L5 seguem em paralelo: SCCs da Supabase e DPA da SimpleLogin.
