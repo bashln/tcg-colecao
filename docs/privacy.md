@@ -10,6 +10,7 @@ Este documento descreve como o aplicativo TCG Coleção, para Android, e a vers�
 - A foto da carta não sai do aparelho. A leitura do texto acontece no próprio dispositivo.
 - Não há anúncio, rastreamento, perfilamento nem relatório automático de erro.
 - A conta é opcional e serve para sincronizar a mesma coleção entre Android e navegador.
+- Você pode excluir a conta e os dados na nuvem pelo próprio app, sem pedir a ninguém.
 - Você pode exportar a coleção em JSON a qualquer momento, com ou sem conta.
 
 ## Quem responde pelos dados
@@ -62,7 +63,8 @@ Sem conta, o app não tem cadastro e não identifica você. Com conta:
 - O acesso aos dados na nuvem é restrito ao dono da conta por políticas de segurança no banco.
 - Sair da conta interrompe a sincronização e mantém a coleção local.
 
-Hoje não existe botão para excluir a conta dentro do app. Para excluir a conta e os dados na nuvem, abra uma issue e o pedido é atendido manualmente. A coleção local continua no aparelho até você desinstalar o app ou limpar os dados.
+<!-- revisão humana/jurídica pendente: confirmar a redação da exclusão e a lista de dados apagados. -->
+Você pode excluir a conta e os dados na nuvem em Perfil, na área da conta, digitando a palavra de confirmação. A exclusão apaga o e-mail, a senha, a sessão e a coleção sincronizada, e não pode ser desfeita. A coleção local continua no aparelho até você desinstalar o app ou limpar os dados.
 
 ## Compartilhamento
 
@@ -81,7 +83,7 @@ A Lei Geral de Proteção de Dados (Lei 13.709/2018) garante a você, entre outr
 - confirmação de tratamento e acesso aos dados;
 - correção de dados incompletos ou desatualizados;
 - portabilidade, atendida pela exportação em JSON;
-- eliminação dos dados tratados com consentimento;
+- eliminação dos dados tratados com consentimento, disponível no app para a conta e os dados na nuvem;
 - informação sobre compartilhamento;
 - revogação do consentimento, que no app corresponde a sair da conta e apagar os dados locais.
 

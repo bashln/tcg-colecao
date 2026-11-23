@@ -64,8 +64,45 @@ class SupabaseAuthClientTest {
     }
 
     @Test
-    fun `sign in maps invalid credentials to a typed error`() = runTest {
+    fun `delete account posts the erasure rpc with the caller bearer token`() = runTest {
+        lateinit var url: String
+        lateinit var authorization: String
+        val engine = MockEngine { request ->
+            url = request.url.toString()
+            authorization = request.headers[HttpHeaders.Authorization].orEmpty()
+            respond(
+                content = """{"status":"deleted"}""",
+                status = HttpStatusCode.OK,
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+
+        auth(engine).deleteAccount("at-1")
+
+        assertTrue(url.endsWith("/rest/v1/rpc/delete_my_account"))
+        assertEquals("Bearer at-1", authorization)
+    }
+
+    @Test
+    fun `delete account maps a rejected token to invalid credentials`() = runTest {
         val engine = MockEngine {
+            respond(
+                content = """{"message":"JWT expired"}""",
+                status = HttpStatusCode.Unauthorized,
+                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+            )
+        }
+
+        try {
+            auth(engine).deleteAccount("at-old")
+            fail("expected invalid credentials")
+        } catch (error: AuthRemoteException) {
+            assertEquals(AuthError.InvalidCredentials, error.error)
+        }
+    }
+
+    @Test
+    fun `sign in maps invalid credentials to a typed error`() = runTest {        val engine = MockEngine {
             respond(
                 content = """{"code":"invalid_credentials","msg":"Invalid login credentials"}""",
                 status = HttpStatusCode.BadRequest,

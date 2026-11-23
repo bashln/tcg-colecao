@@ -75,6 +75,9 @@ interface AuthRemote {
     suspend fun signIn(email: String, password: String): AuthSession
     suspend fun refresh(refreshToken: String): AuthSession
     suspend fun signOut(accessToken: String)
+
+    /** Erases the account and its cloud data. The caller's session becomes invalid. */
+    suspend fun deleteAccount(accessToken: String)
 }
 
 /** Secure persistence boundary for the session. Production uses platform-protected storage. */

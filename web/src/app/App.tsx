@@ -338,6 +338,10 @@ export function App() {
             setNotice('Não foi possível ler este arquivo. Escolha uma cópia JSON válida e tente novamente.')
           }
         }} authState={authState} auth={supabaseAuth} onAuthState={setCurrentAuthState}
+          onAccountDeleted={async () => {
+            await setSyncBinding(null).catch(() => {})
+            await refreshBinding()
+          }}
           isIdentityCurrent={isIdentityCurrent} completeLink={completeLink} /> : null}
         {screen.kind === 'scan' ? <ScanScreen onBack={() => navigate({ kind: 'collection' })} onPhoto={(file) => { void handlePhoto(file) }} onCatalog={() => navigate({ kind: 'catalog', photoUrl: null })} /> : null}
         {screen.kind === 'catalog' ? <CatalogScreen photoUrl={screen.photoUrl} onBack={() => navigate({ kind: 'scan' })} onSelect={(card) => { void selectCatalogCard(card, [], screen.photoUrl) }} /> : null}
@@ -471,9 +475,10 @@ function HomeScreen({ entries, currency, onCurrency, onCollection, onScan }: { e
   return <><h1>Início</h1><div className="home-panel"><p>Sua coleção neste navegador</p><strong>{entries.reduce((sum, entry) => sum + entry.item.quantity, 0)} cartas</strong><span>{estimate.amount === null ? 'Sem cotação de mercado' : `${formatMoney(estimate.amount, currency)} estimados`}</span><small>{estimate.pricedUnits} com preço · {estimate.missingUnits} sem preço</small><label className="summary-currency"><span className="sr-only">Moeda da estimativa</span><select value={currency} onChange={(event) => onCurrency(event.target.value as Currency)}>{CURRENCIES.map((option) => <option key={option}>{option}</option>)}</select></label></div><div className="home-actions"><button type="button" className="primary-button" onClick={onCollection}><Icon name="cards" />Ver coleção</button><button type="button" className="secondary-button" onClick={onScan}><Icon name="camera" />Escanear carta</button></div><p className="storage-footnote">Entre na conta e vincule a coleção para sincronizar entre seus aparelhos.</p></>
 }
 
-function ProfileScreen({ entries, onRetry, onNotice, onImport, authState, auth, onAuthState, syncBinding, deviceId, onLinked, syncState, onSyncNow, onResolveConflict, isIdentityCurrent, completeLink }: {
+function ProfileScreen({ entries, onRetry, onNotice, onImport, authState, auth, onAuthState, onAccountDeleted, syncBinding, deviceId, onLinked, syncState, onSyncNow, onResolveConflict, isIdentityCurrent, completeLink }: {
   entries: CollectionEntry[]; onRetry: () => void; onNotice: (message: string) => void; onImport: (file: File) => void;
   authState: AuthState; auth: SupabaseWebAuth | null; onAuthState: (state: AuthState) => void;
+  onAccountDeleted: () => Promise<void>;
   syncBinding: SyncBinding | null; deviceId: string; onLinked: () => void;
   syncState: SyncRunnerState; onSyncNow: () => void;
   onResolveConflict: (conflictId: string, resolution: 'keep-local' | 'keep-cloud') => Promise<void>;
@@ -495,21 +500,41 @@ function ProfileScreen({ entries, onRetry, onNotice, onImport, authState, auth, 
   return <><h1>Perfil</h1><div className="profile-panel"><h2>Conta e sincronização</h2>{auth === null
     ? <p>Login e sincronização não estão configurados neste ambiente. Sua coleção continua apenas neste navegador.</p>
     : <>
-      <WebAccountPanel auth={auth} state={authState} onState={onAuthState} onNotice={onNotice} linked={authState.kind === 'signed-in' && syncBinding !== null && syncBinding.identity === authState.session.userId} />
+      <WebAccountPanel auth={auth} state={authState} onState={onAuthState} onNotice={onNotice} onDeleted={onAccountDeleted} linked={authState.kind === 'signed-in' && syncBinding !== null && syncBinding.identity === authState.session.userId} />
       {authState.kind === 'signed-in'
         ? <LinkPanel key={authState.session.userId} auth={auth} identity={authState.session.userId} deviceId={deviceId} entries={entries} binding={syncBinding} onLinked={onLinked} isIdentityCurrent={() => isIdentityCurrent(authState.session.userId)} completeLink={completeLink} syncState={syncState} onSyncNow={onSyncNow} onResolveConflict={onResolveConflict} />
         : null}
     </>}</div><div className="profile-panel"><h2>Coleção local</h2><p>Suas cartas ficam neste navegador. O navegador pode apagar dados locais; guarde uma cópia da sua coleção.</p><button type="button" className="primary-button" onClick={exportCopy} disabled={entries.length === 0}>Baixar cópia da coleção</button><label className="secondary-button import-backup" htmlFor="collection-backup">Restaurar ou combinar cópia</label><input id="collection-backup" className="sr-only" type="file" accept="application/json,.json" aria-label="Importar cópia da coleção" onChange={(event) => { const file = event.target.files?.[0]; if (file) onImport(file); event.target.value = '' }} /><p className="storage-footnote">Cópias de até 50 MB. Cartas repetidas são combinadas por variante e condição. Conflitos interrompem a importação sem alterar a coleção.</p><button type="button" className="text-button" onClick={onRetry}>Atualizar coleção</button></div></>
 }
 
-function WebAccountPanel({ auth, state, onState, onNotice, linked }: {
-  auth: SupabaseWebAuth; state: AuthState; onState: (state: AuthState) => void; onNotice: (message: string) => void; linked: boolean;
+function WebAccountPanel({ auth, state, onState, onNotice, onDeleted, linked }: {
+  auth: SupabaseWebAuth; state: AuthState; onState: (state: AuthState) => void; onNotice: (message: string) => void;
+  onDeleted: () => Promise<void>; linked: boolean;
 }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmWord, setConfirmWord] = useState('')
+  const [deleteError, setDeleteError] = useState('')
+  const deleteAccount = async () => {
+    setBusy(true)
+    setDeleteError('')
+    try {
+      await auth.deleteAccount()
+      await onDeleted()
+      onState({ kind: 'signed-out' })
+      setConfirmDelete(false)
+      setConfirmWord('')
+      onNotice('Conta e dados na nuvem excluídos. Suas cartas continuam neste navegador.')
+    } catch (cause) {
+      setDeleteError(cause instanceof Error ? cause.message : 'Não foi possível excluir a conta.')
+    } finally {
+      setBusy(false)
+    }
+  }
   const submit = async () => {
     setBusy(true)
     setError('')
@@ -534,7 +559,16 @@ function WebAccountPanel({ auth, state, onState, onNotice, linked }: {
   if (state.kind === 'signed-in') return <><p>Conectado como <strong>{state.session.email}</strong>.</p>{linked ? null : <p className="storage-footnote">A coleção ainda não foi vinculada. Entrar não envia suas cartas.</p>}<button type="button" className="secondary-button" disabled={busy} onClick={() => {
     setBusy(true)
     void auth.signOut().finally(() => { onState({ kind: 'signed-out' }); setBusy(false); onNotice('Sessão encerrada. Sua coleção local foi preservada.') })
-  }}>{busy ? 'Saindo...' : 'Sair da conta'}</button></>
+  }}>{busy ? 'Saindo...' : 'Sair da conta'}</button>
+    {confirmDelete
+      ? <div className="delete-account" role="group" aria-label="Confirmar exclusão da conta">
+        <p>A conta, o e-mail e a coleção sincronizada serão apagados permanentemente. As cartas neste navegador continuam aqui. Não há como desfazer.</p>
+        <label>Digite EXCLUIR para confirmar.<input autoComplete="off" value={confirmWord} disabled={busy} onChange={(event) => setConfirmWord(event.target.value)} /></label>
+        {deleteError !== '' ? <p className="form-error" role="alert">{deleteError}</p> : null}
+        <button type="button" className="danger-button" disabled={busy || confirmWord.trim() !== 'EXCLUIR'} onClick={() => { void deleteAccount() }}>{busy ? 'Excluindo...' : 'Excluir definitivamente'}</button>
+        <button type="button" className="text-button" disabled={busy} onClick={() => { setConfirmDelete(false); setConfirmWord(''); setDeleteError('') }}>Cancelar</button>
+      </div>
+      : <button type="button" className="text-button" disabled={busy} onClick={() => { setConfirmWord(''); setDeleteError(''); setConfirmDelete(true) }}>Excluir conta e dados na nuvem</button>}</>
   if (state.kind === 'awaiting-verification') return <><p>Enviamos uma mensagem de confirmação para <strong>{state.email}</strong>. Confirme o endereço e depois entre.</p><button type="button" className="text-button" onClick={() => onState({ kind: 'signed-out' })}>Voltar para entrar</button></>
   return <><p>Entre ou crie uma conta. Isso não envia nem combina sua coleção local.</p><form className="account-form" onSubmit={(event) => { event.preventDefault(); void submit() }}>
     <label>E-mail<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>

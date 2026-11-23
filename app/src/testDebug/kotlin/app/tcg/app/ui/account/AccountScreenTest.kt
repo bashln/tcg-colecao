@@ -8,6 +8,8 @@ import app.tcg.app.data.sync.SyncConflictResolution
 import app.tcg.app.data.sync.SyncItem
 import app.tcg.app.data.sync.SyncOperation
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.performClick
@@ -33,6 +35,7 @@ class AccountScreenTest {
         onRequestLink: () -> Unit = {},
         onSyncNow: () -> Unit = {},
         onResolveConflict: (String, SyncConflictResolution) -> Unit = { _, _ -> },
+        onDeleteAccount: () -> Unit = {},
     ) {
         compose.setContent {
             AccountScreen(
@@ -43,7 +46,7 @@ class AccountScreenTest {
                 onCancelLink = onCancelLink,
                 onSyncNow = onSyncNow,
                 onResolveConflict = onResolveConflict,
-                onSignOut = {}, onDismissError = {},
+                onSignOut = {}, onDeleteAccount = onDeleteAccount, onDismissError = {},
             )
         }
     }
@@ -256,6 +259,24 @@ class AccountScreenTest {
         )
         compose.onNodeWithText("Sem conexão", substring = true).assertExists()
         compose.onNodeWithText("Nada foi perdido", substring = true).assertExists()
+    }
+
+    @Test
+    fun deletion_requires_typing_the_confirmation_word() {
+        var deleted = 0
+        screen(
+            state = AccountUiState(signedIn = true, email = "a@example.com", linkState = LinkState.Linked("user-a")),
+            onDeleteAccount = { deleted += 1 },
+        )
+
+        compose.onNodeWithText("Excluir conta e dados na nuvem").performClick()
+        compose.onNodeWithText("Excluir definitivamente").assertIsNotEnabled()
+        compose.onNodeWithText("Excluir definitivamente").performClick()
+        compose.runOnIdle { assertEquals("nothing is deleted before the typed confirmation", 0, deleted) }
+
+        compose.onNodeWithTag("delete-confirmation").performTextInput("EXCLUIR")
+        compose.onNodeWithText("Excluir definitivamente").performClick()
+        compose.runOnIdle { assertEquals(1, deleted) }
     }
 
     @Test

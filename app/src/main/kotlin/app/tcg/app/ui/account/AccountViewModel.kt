@@ -61,9 +61,11 @@ data class AccountUiState(
     val email: String? = null,
     val submitting: Boolean = false,
     val linking: Boolean = false,
+    val deleting: Boolean = false,
     val awaitingVerificationEmail: String? = null,
     val error: AccountError? = null,
     val errorMessage: String? = null,
+    val notice: String? = null,
     val linkState: LinkState = LinkState.LocalOnly,
     val syncStatus: SyncStatusView? = null,
 )
@@ -87,8 +89,10 @@ class AccountViewModel(
 
     private val submitting = MutableStateFlow(false)
     private val linking = MutableStateFlow(false)
+    private val deleting = MutableStateFlow(false)
     private val error = MutableStateFlow<AccountError?>(null)
     private val errorMessage = MutableStateFlow<String?>(null)
+    private val notice = MutableStateFlow<String?>(null)
     private val linkState = MutableStateFlow<LinkState>(LinkState.LocalOnly)
     private var linkJob: Job? = null
 
@@ -133,8 +137,13 @@ class AccountViewModel(
         if (identity == null || status.identity != identity) null else status.toView()
     }
 
-    val state: StateFlow<AccountUiState> = combine(baseState, accountScopedStatus, errorMessage) { base, status, message ->
-        base.copy(syncStatus = status, errorMessage = message)
+    val state: StateFlow<AccountUiState> = combine(
+        combine(baseState, deleting) { base, isDeleting -> base.copy(deleting = isDeleting) },
+        accountScopedStatus,
+        errorMessage,
+        notice,
+    ) { base, status, message, noticeMessage ->
+        base.copy(syncStatus = status, errorMessage = message, notice = noticeMessage)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AccountUiState())
 
     fun syncNow() = onSyncNow()
@@ -244,11 +253,43 @@ class AccountViewModel(
         linkJob?.cancel()
         linkState.value = LinkState.LocalOnly
         linking.value = false
+        notice.value = null
         onLinkUnlinked()
         viewModelScope.launch {
             auth.signOut()
             error.value = null
             errorMessage.value = null
+        }
+    }
+
+    /**
+     * Erases the account and the cloud collection, then clears the local sync binding and
+     * the session. The local collection stays untouched by construction: the controller
+     * that talks to the server has no reference to the repository.
+     */
+    fun deleteAccount() {
+        if (deleting.value) return
+        if (auth.state.value !is AuthState.SignedIn) return
+        viewModelScope.launch {
+            deleting.value = true
+            error.value = null
+            errorMessage.value = null
+            notice.value = null
+            try {
+                when (val result = auth.deleteAccount()) {
+                    is AuthResult.Success -> {
+                        linkJob?.cancel()
+                        linkState.value = LinkState.LocalOnly
+                        onLinkUnlinked()
+                        notice.value = "Conta e dados na nuvem excluídos. Suas cartas continuam neste aparelho."
+                    }
+                    is AuthResult.Failure -> error.value = result.error.toAccountError()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } finally {
+                deleting.value = false
+            }
         }
     }
 
@@ -262,6 +303,7 @@ class AccountViewModel(
             submitting.value = true
             error.value = null
             errorMessage.value = null
+            notice.value = null
             when (val result = block()) {
                 is AuthResult.Success -> Unit
                 is AuthResult.Failure -> error.value = result.error.toAccountError()

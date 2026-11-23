@@ -271,6 +271,13 @@
     <string name="account_activate_sync">Ativar sincronização</string>
     <string name="account_linked">Sincronização ativada. Sua coleção é salva na conta e neste aparelho.</string>
     <string name="account_sign_out">Sair da conta</string>
+    <string name="account_delete">Excluir conta e dados na nuvem</string>
+    <string name="account_delete_title">Excluir conta e dados da nuvem?</string>
+    <string name="account_delete_body">A conta, o e-mail e a coleção sincronizada serão apagados permanentemente. As cartas salvas neste aparelho continuam aqui. Não há como desfazer.</string>
+    <string name="account_delete_confirm_hint">Digite %1$s para confirmar.</string>
+    <string name="account_delete_confirm_word">EXCLUIR</string>
+    <string name="account_delete_confirm">Excluir definitivamente</string>
+    <string name="account_delete_cancel">Cancelar</string>
     <string name="account_link_preview_title">Sincronizar com sua conta?</string>
     <string name="account_link_preview_intro">Nada foi enviado até agora. Confira o que acontece ao confirmar:</string>
     <string name="account_link_blocked_body">Resolva as linhas acima antes de vincular. Nada foi enviado e sua coleção local não mudou.</string>

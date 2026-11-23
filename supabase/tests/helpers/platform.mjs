@@ -25,6 +25,13 @@ $$;
 
 create schema if not exists auth;
 
+-- Minimal stand-in for Supabase's auth schema. Only the columns the harness needs:
+-- the account row an erasure request must remove.
+create table if not exists auth.users (
+  id uuid primary key,
+  email text
+);
+
 do $bootstrap$
 begin
   if not exists (

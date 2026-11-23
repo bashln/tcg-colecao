@@ -303,6 +303,7 @@ fun AppNav(
                     onSyncNow = viewModel::syncNow,
                     onResolveConflict = viewModel::resolveConflict,
                     onSignOut = viewModel::signOut,
+                    onDeleteAccount = viewModel::deleteAccount,
                     onDismissError = viewModel::dismissError,
                     onBack = { navController.popBackStack() },
                 )

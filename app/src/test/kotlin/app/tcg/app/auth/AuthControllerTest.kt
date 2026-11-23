@@ -20,7 +20,9 @@ class AuthControllerTest {
         var refreshResult: AuthSession? = null
         var refreshError: AuthError? = null
         var signOutThrows = false
+        var deleteError: AuthError? = null
         val signedOutTokens = mutableListOf<String>()
+        val deletedTokens = mutableListOf<String>()
         var refreshCalls = 0
         var refreshGate: CompletableDeferred<Unit>? = null
 
@@ -44,6 +46,11 @@ class AuthControllerTest {
         override suspend fun signOut(accessToken: String) {
             if (signOutThrows) throw AuthRemoteException(AuthError.Network, "offline")
             signedOutTokens += accessToken
+        }
+
+        override suspend fun deleteAccount(accessToken: String) {
+            deleteError?.let { throw AuthRemoteException(it, "delete failed") }
+            deletedTokens += accessToken
         }
     }
 
@@ -241,6 +248,37 @@ class AuthControllerTest {
         assertEquals(listOf("access-1"), remote.signedOutTokens)
         assertNull(store.session)
         assertEquals(1, store.clears)
+    }
+
+    @Test
+    fun `delete account clears the session, calls the remote, and signs out`() = runTest {
+        remote.signInResult = session()
+        val controller = controller()
+        controller.signIn("a@example.com", "pw")
+
+        val result = controller.deleteAccount()
+
+        assertEquals(AuthResult.Success(AuthState.SignedOut), result)
+        assertEquals(listOf("access-1"), remote.deletedTokens)
+        assertEquals(AuthState.SignedOut, controller.state.value)
+        assertNull(store.session)
+        assertEquals(1, store.clears)
+    }
+
+    @Test
+    fun `delete account keeps the session when the server is unreachable`() = runTest {
+        remote.signInResult = session()
+        remote.deleteError = AuthError.Network
+        val controller = controller()
+        controller.signIn("a@example.com", "pw")
+
+        val result = controller.deleteAccount()
+
+        assertTrue(result is AuthResult.Failure)
+        assertEquals(AuthError.Network, (result as AuthResult.Failure).error)
+        assertTrue(controller.state.value is AuthState.SignedIn)
+        assertEquals("access-1", store.session?.accessToken)
+        assertTrue(remote.deletedTokens.isEmpty())
     }
 
     @Test

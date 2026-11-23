@@ -138,6 +138,46 @@ class AuthController(
         }
     }
 
+    /**
+     * Erases the account and its cloud data, then drops the local session. The local
+     * collection is never touched. An expired token is refreshed once before the retry,
+     * so a stale session does not turn a deletion into a misleading failure.
+     */
+    suspend fun deleteAccount(): AuthResult {
+        val session = sessionLock.withLock { (_state.value as? AuthState.SignedIn)?.session }
+            ?: return AuthResult.Failure(AuthError.Unknown(null))
+        return try {
+            remote.deleteAccount(session.accessToken)
+            completeDeletion()
+            AuthResult.Success(AuthState.SignedOut)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (first: AuthRemoteException) {
+            if (!first.error.rejectedCredential) return AuthResult.Failure(first.error)
+            when (val refreshed = refreshSession()) {
+                is SessionRefresh.Refreshed -> try {
+                    remote.deleteAccount(refreshed.session.accessToken)
+                    completeDeletion()
+                    AuthResult.Success(AuthState.SignedOut)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (second: AuthRemoteException) {
+                    AuthResult.Failure(second.error)
+                }
+                SessionRefresh.Unavailable -> AuthResult.Failure(AuthError.Network)
+                SessionRefresh.Rejected -> AuthResult.Failure(AuthError.Unknown(null))
+            }
+        }
+    }
+
+    private suspend fun completeDeletion() {
+        sessionLock.withLock {
+            sessionVersion++
+            store.clear()
+            _state.value = AuthState.SignedOut
+        }
+    }
+
     private suspend fun signInState(session: AuthSession): AuthResult = sessionLock.withLock {
         sessionVersion++
         store.write(session)

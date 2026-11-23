@@ -273,3 +273,60 @@ test('a refresh response for another user is rejected', async () => {
   assert.deepEqual(await auth.start(), { kind: 'signed-out' })
   assert.equal(storage.value, null)
 })
+
+test('delete account calls the erasure rpc with the bearer token and clears the session', async () => {
+  const storage = new MemoryStorage()
+  storage.setItem(JSON.stringify({
+    userId: 'user-1',
+    email: 'collector@example.test',
+    accessToken: 'access-token',
+    refreshToken: 'refresh-token',
+    expiresAtEpochSeconds: 2_000,
+  }))
+  const captured: { request: { url: string; method: string; authorization: string | null; body: string } | null } = { request: null }
+  const auth = new SupabaseWebAuth({
+    url: 'https://project.supabase.co',
+    publishableKey: 'sb_publishable_test',
+    storage,
+    now: () => 1_000,
+    fetcher: async (input, init) => {
+      captured.request = {
+        url: String(input),
+        method: init?.method ?? 'GET',
+        authorization: new Headers(init?.headers).get('authorization'),
+        body: String(init?.body ?? ''),
+      }
+      return new Response(JSON.stringify({ status: 'deleted' }), { status: 200 })
+    },
+  })
+
+  await auth.deleteAccount()
+
+  assert.equal(captured.request?.url, 'https://project.supabase.co/rest/v1/rpc/delete_my_account')
+  assert.equal(captured.request?.method, 'POST')
+  assert.equal(captured.request?.authorization, 'Bearer access-token')
+  assert.equal(captured.request?.body, '{}')
+  assert.equal(storage.value, null)
+})
+
+test('a failed deletion keeps the session so the person can try again', async () => {
+  const storage = new MemoryStorage()
+  const session = JSON.stringify({
+    userId: 'user-1',
+    email: 'collector@example.test',
+    accessToken: 'access-token',
+    refreshToken: 'refresh-token',
+    expiresAtEpochSeconds: 2_000,
+  })
+  storage.setItem(session)
+  const auth = new SupabaseWebAuth({
+    url: 'https://project.supabase.co',
+    publishableKey: 'sb_publishable_test',
+    storage,
+    now: () => 1_000,
+    fetcher: async () => new Response(JSON.stringify({ message: 'unavailable' }), { status: 503 }),
+  })
+
+  await assert.rejects(() => auth.deleteAccount())
+  assert.equal(storage.value, session)
+})
