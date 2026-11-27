@@ -1,0 +1,2 @@
+whitespace	git diff --check
+shell-syntax	find . -path ./.git -prune -o -path ./node_modules -prune -o -name '*.sh' -type f -print | while IFS= read -r f; do bash -n "$f" || exit 1; done

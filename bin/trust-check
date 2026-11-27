@@ -1,0 +1,86 @@
+#!/bin/sh
+# trust-check — gate determinístico do contrato de confiança.
+# Compara o estado atual com .agents/trust/baseline.json. Só regressão pass -> fail falha.
+set -eu
+
+repo=${1:-.}
+cd "$repo" 2>/dev/null || { printf 'trust-check: repo inexistente: %s\n' "$repo" >&2; exit 66; }
+git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { printf 'trust-check: nao e repo git: %s\n' "$repo" >&2; exit 66; }
+
+trust=.agents/trust
+checks=$trust/checks.tsv
+baseline=$trust/baseline.json
+mode=compare
+
+case ${2:-} in
+  '') ;;
+  --baseline) mode=baseline ;;
+  --json) mode=json ;;
+  *) printf 'usage: trust-check [repo] [--baseline|--json]\n' >&2; exit 64 ;;
+esac
+
+[ -f "$checks" ] || { printf 'trust-check: sem %s\n' "$checks" >&2; exit 65; }
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+result="$tmp/result.tsv"
+
+: > "$result"
+while IFS="$(printf '\t')" read -r name cmd; do
+  [ -n "${name:-}" ] || continue
+  case "$name" in \#*) continue ;; esac
+  set +e
+  (cd "$repo" && sh -c "$cmd") > "$tmp/out" 2>&1
+  rc=$?
+  set -e
+  hash=$(sha256sum "$tmp/out" | cut -c1-12)
+  printf '%s\t%s\t%s\n' "$name" "$rc" "$hash" >> "$result"
+done < "$checks"
+
+case "$mode" in
+  baseline)
+    python3 - "$result" "$baseline" <<'PY'
+import json, sys
+rows = {}
+for line in open(sys.argv[1]):
+    name, status, digest = line.rstrip('\n').split('\t')
+    rows[name] = {"status": int(status), "hash": digest}
+with open(sys.argv[2], 'w') as f:
+    json.dump(rows, f, indent=2, sort_keys=True)
+    f.write('\n')
+print(f"baseline capturado: {len(rows)} checks")
+PY
+    ;;
+  compare | json)
+    python3 - "$result" "$baseline" "$mode" <<'PY'
+import json, os, sys
+current = {}
+for line in open(sys.argv[1]):
+    name, status, digest = line.rstrip('\n').split('\t')
+    current[name] = {"status": int(status), "hash": digest}
+base = json.load(open(sys.argv[2])) if os.path.exists(sys.argv[2]) else {}
+regressions = []
+for name, now in sorted(current.items()):
+    was = base.get(name)
+    if was is None:
+        verdict = "NEW"
+    elif now["status"] == 0 and was["status"] != 0:
+        verdict = "IMPROVED"
+    elif now["status"] != 0 and was["status"] == 0:
+        verdict = "REGRESSION"
+        regressions.append(name)
+    elif now["hash"] != was["hash"]:
+        verdict = "CHANGED"
+    else:
+        verdict = "SAME"
+    now["verdict"] = verdict
+    if sys.argv[3] == "json":
+        print(json.dumps({"check": name, **now}, sort_keys=True))
+    else:
+        print(f"{name}\t{verdict}\tstatus={now['status']}\thash={now['hash']}")
+if sys.argv[3] != "json" and regressions:
+    print("regressoes: " + ", ".join(regressions), file=sys.stderr)
+sys.exit(1 if regressions else 0)
+PY
+    ;;
+esac
