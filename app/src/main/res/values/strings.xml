@@ -62,14 +62,22 @@
     <string name="detail_liga_web_open">Buscar preço</string>
     <string name="detail_liga_web_title">Preço na LigaPokémon</string>
     <string name="detail_liga_web_loading">Lendo o preço na LigaPokémon…</string>
-    <string name="detail_liga_web_verifying">O site está verificando o navegador. Isso pode levar mais de um minuto.</string>
+    <string name="detail_liga_web_verifying">O site pediu verificação. Conclua acima ou toque em Expandir se precisar de mais espaço.</string>
     <string name="detail_liga_web_normal">Normal: R$ %1$s</string>
     <string name="detail_liga_web_foil">Foil: R$ %1$s</string>
     <string name="detail_liga_web_apply">Usar R$ %1$s</string>
     <string name="detail_liga_web_manual">Ajustar manualmente</string>
     <string name="detail_liga_web_browser">Abrir no navegador</string>
     <string name="detail_liga_web_failed">Não foi possível ler o preço na LigaPokémon. O site pode ter pedido uma verificação.</string>
+    <string name="detail_liga_web_variant_missing">A LigaPokémon não tem cotação para a variante selecionada.</string>
     <string name="detail_liga_web_close">Fechar</string>
+
+    <string name="web_discovery_cancel">Cancelar</string>
+    <string name="web_discovery_close">Fechar</string>
+    <string name="web_discovery_expand">Expandir</string>
+    <string name="web_discovery_collapse">Reduzir</string>
+    <string name="web_discovery_retry">Tentar novamente</string>
+    <string name="web_discovery_viewport_cd">Janela de verificação da página</string>
 
     <string name="detail_attacks">Ataques</string>
     <string name="detail_prices">Preços</string>
