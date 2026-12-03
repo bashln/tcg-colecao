@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TCG Coleção. Sua coleção de cartas, sem planilha.</title>
   <meta name="description" content="App Android e web para organizar cartas Pokémon: leitura local, ficha por carta, lista de faltantes e backup. Sem conta, anúncio ou rastreamento.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -118,6 +119,9 @@
     }
 
     .site-nav a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
       color: var(--ink-2);
       text-decoration: none;
       font-size: 0.9rem;
@@ -176,7 +180,7 @@
       padding: 8px;
     }
 
-    .phone img { display: block; width: 100%; border-radius: 6px; }
+    .phone img { display: block; width: 100%; height: auto; border-radius: 6px; }
 
     .phone figcaption {
       padding: 12px 8px 4px;
@@ -218,7 +222,7 @@
       padding: 8px;
     }
 
-    .shot img { display: block; width: 100%; border-radius: 4px; }
+    .shot img { display: block; width: 100%; height: auto; border-radius: 4px; }
 
     .shot figcaption {
       padding: 12px 4px 4px;
