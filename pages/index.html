@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TCG Coleção. Sua coleção de cartas, sem planilha.</title>
+  <meta name="description" content="App Android e web para organizar cartas Pokémon: leitura local, ficha por carta, lista de faltantes e backup. Sem conta, anúncio ou rastreamento.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #F7F2E7;
+      --surface: #FFFCF5;
+      --surface-alt: #ECE4D4;
+      --ink: #17140F;
+      --ink-2: #5C5446;
+      --action: #1F4A3D;
+      --action-ink: #FFFFFF;
+      --brass: #8A5A2B;
+      --rule: #D8CFBD;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --paper: #12100D;
+        --surface: #191612;
+        --surface-alt: #2A241C;
+        --ink: #EFE7D8;
+        --ink-2: #C9BFAE;
+        --action: #9FD0BA;
+        --action-ink: #12100D;
+        --brass: #E0B884;
+        --rule: #3A342B;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: Inter, system-ui, sans-serif;
+      font-size: 16px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { transition: none !important; }
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    a { color: var(--action); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+    a:focus-visible, button:focus-visible {
+      outline: 2px solid var(--brass);
+      outline-offset: 3px;
+    }
+
+    h1, h2, h3 {
+      font-family: "Instrument Serif", Georgia, serif;
+      font-weight: 400;
+      line-height: 1.1;
+      margin: 0;
+    }
+
+    h1 { font-size: clamp(2.6rem, 6vw, 4.4rem); letter-spacing: -0.02em; }
+    h2 { font-size: clamp(1.9rem, 4vw, 2.6rem); }
+    h3 { font-size: 1.35rem; }
+
+    p { margin: 0; }
+
+    .mono {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.75rem;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--ink-2);
+    }
+
+    .site-header {
+      border-bottom: 1px solid var(--rule);
+      padding: 20px 0;
+    }
+
+    .site-header .wrap {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-family: "Instrument Serif", Georgia, serif;
+      font-size: 1.6rem;
+      color: var(--ink);
+      text-decoration: none;
+    }
+
+    .site-nav {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .site-nav a {
+      color: var(--ink-2);
+      text-decoration: none;
+      font-size: 0.9rem;
+    }
+
+    .site-nav a:hover { color: var(--ink); text-decoration: underline; }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      gap: 56px;
+      align-items: start;
+      padding: 80px 0 72px;
+    }
+
+    .hero-copy > * + * { margin-top: 24px; }
+
+    .hero p.lede {
+      font-size: 1.1rem;
+      max-width: 46ch;
+      color: var(--ink-2);
+    }
+
+    .actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 0 20px;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 0.95rem;
+      text-decoration: none;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .btn-primary { background: var(--action); color: var(--action-ink); border: 1px solid var(--action); }
+    .btn-primary:hover { background: var(--ink); border-color: var(--ink); }
+
+    .btn-secondary { background: transparent; color: var(--ink); border: 1px solid var(--rule); }
+    .btn-secondary:hover { border-color: var(--ink); }
+
+    .phone {
+      width: 300px;
+      max-width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 12px;
+      padding: 8px;
+    }
+
+    .phone img { display: block; width: 100%; border-radius: 6px; }
+
+    .phone figcaption {
+      padding: 12px 8px 4px;
+      font-size: 0.8rem;
+      color: var(--ink-2);
+    }
+
+    .section { border-top: 1px solid var(--rule); padding: 64px 0; }
+    .section-head { margin-bottom: 32px; }
+    .section-head p { color: var(--ink-2); max-width: 56ch; margin-top: 12px; }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .feature {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      padding: 24px;
+    }
+
+    .feature h3 { margin-bottom: 8px; }
+    .feature p { color: var(--ink-2); font-size: 0.95rem; }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .shot {
+      margin: 0;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    .shot img { display: block; width: 100%; border-radius: 4px; }
+
+    .shot figcaption {
+      padding: 12px 4px 4px;
+      font-size: 0.85rem;
+    }
+
+    .shot figcaption span {
+      display: block;
+      font-family: "Instrument Serif", Georgia, serif;
+      font-size: 1.15rem;
+      margin-bottom: 2px;
+    }
+
+    .shot figcaption small { color: var(--ink-2); }
+
+    .privacy {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 48px;
+      align-items: start;
+    }
+
+    .privacy p { color: var(--ink-2); max-width: 50ch; }
+    .privacy p + p { margin-top: 16px; }
+
+    .site-footer {
+      border-top: 1px solid var(--rule);
+      padding: 32px 0 48px;
+    }
+
+    .site-footer .wrap {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      color: var(--ink-2);
+      font-size: 0.85rem;
+    }
+
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: minmax(0, 1fr); gap: 40px; padding: 56px 0; }
+      .phone { width: 260px; }
+      .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .privacy { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    }
+
+    @media (max-width: 560px) {
+      .wrap { padding: 0 20px; }
+      .feature-grid, .gallery { grid-template-columns: minmax(0, 1fr); }
+      .section { padding: 48px 0; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="#top">TCG Coleção</a>
+      <nav class="site-nav" aria-label="Navegação principal">
+        <a href="#recursos">Recursos</a>
+        <a href="#telas">Telas</a>
+        <a href="#privacidade">Privacidade</a>
+        <a href="https://github.com/bashln/tcg-colecao">Código</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <p class="mono">Android 8.0+ e web, local-first</p>
+        <h1>Sua coleção de cartas, sem planilha.</h1>
+        <p class="lede">Fotografe uma carta, confira o que a leitura encontrou e salve quantidade, condição, variante e preço pago. A coleção fica no aparelho.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/bashln/tcg-colecao/releases">Baixar o APK</a>
+          <a class="btn btn-secondary" href="#recursos">Ver recursos</a>
+        </div>
+      </div>
+      <figure class="phone">
+        <img src="assets/screenshots/inicio.png" width="720" height="1600" alt="Tela inicial com valor da coleção, contadores e cartas mais valiosas">
+        <figcaption>Valor da coleção e cartas mais valiosas.</figcaption>
+      </figure>
+    </section>
+
+    <section class="section" id="recursos">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="mono">Recursos</p>
+          <h2>O que o app faz</h2>
+          <p>O fluxo começa na câmera e termina em uma ficha que você confere antes de salvar.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="feature">
+            <h3>Leitura no aparelho</h3>
+            <p>O OCR roda localmente com ML Kit. A foto não é enviada a um servidor; apenas o texto reconhecido consulta o catálogo TCGdex.</p>
+          </article>
+          <article class="feature">
+            <h3>Ficha por carta</h3>
+            <p>Cada item guarda quantidade, condição, variante e preço pago. O valor da coleção aparece no início e na coleção.</p>
+          </article>
+          <article class="feature">
+            <h3>Faltantes e listas</h3>
+            <p>A lista de faltantes usa expansões com catálogo completo. Listas secundárias separam o que você quer do que você tem.</p>
+          </article>
+          <article class="feature">
+            <h3>Backup e sincronização</h3>
+            <p>Exporte um JSON versionado e importe com validação. A sincronização entre Android e navegador é opcional.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="telas">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="mono">Telas</p>
+          <h2>O app na prática</h2>
+          <p>Capturas feitas no Android, sem arte de divulgação.</p>
+        </div>
+        <div class="gallery">
+          <figure class="shot">
+            <img src="assets/screenshots/inicio.png" width="720" height="1600" loading="lazy" alt="Tela inicial com valor da coleção">
+            <figcaption><span>Início</span><small>Valor parcial e cartas mais valiosas.</small></figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screenshots/colecao.png" width="720" height="1600" loading="lazy" alt="Coleção com busca e filtros de variante e condição">
+            <figcaption><span>Coleção</span><small>Busca, filtros e abas de cartas.</small></figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screenshots/detalhe.png" width="720" height="1600" loading="lazy" alt="Edição de carta com variante, condição e quantidade">
+            <figcaption><span>Editar carta</span><small>Variante, condição, quantidade e preço.</small></figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screenshots/perfil.png" width="720" height="1600" loading="lazy" alt="Perfil com backup local, criptografia e moeda">
+            <figcaption><span>Perfil</span><small>Backup local, criptografia e moeda.</small></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="privacidade">
+      <div class="wrap privacy">
+        <div>
+          <p class="mono">Privacidade</p>
+          <h2>Seus dados ficam com você</h2>
+        </div>
+        <div>
+          <p>Sem conta, a coleção não é enviada a nenhum servidor. O app não tem anúncio, rastreamento nem relatório automático de erro.</p>
+          <p>A conta é opcional e só entra para sincronizar o mesmo acervo entre Android e navegador. A política completa está em <a href="https://github.com/bashln/tcg-colecao/blob/main/docs/privacy.md">docs/privacy.md</a>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span>TCG Coleção. GPL-3.0.</span>
+      <a href="https://github.com/bashln/tcg-colecao">github.com/bashln/tcg-colecao</a>
+    </div>
+  </footer>
+</body>
+</html>
