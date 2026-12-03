@@ -14,7 +14,8 @@ Correção repetida vira linha em `checks.tsv`, não texto novo. Se o erro não 
 
 ```sh
 bin/trust-check                 # compara com baseline
-bin/trust-check --baseline      # captura estado atual como baseline
+bin/trust-check --baseline      # captura estado limpo; recusa falha
+bin/trust-check . --baseline --accept-failing   # registra dívida explicitamente
 bin/trust-check --json          # saída para o bot
 ```
 

@@ -1,22 +1,32 @@
 #!/bin/sh
 # trust-check — gate determinístico do contrato de confiança.
-# Compara o estado atual com .agents/trust/baseline.json. Só regressão pass -> fail falha.
+# Compara o estado atual com .agents/trust/baseline.json. Só pass -> fail é regressão.
+# Dívida conhecida (baseline já falhando) vira DEBT e não fecha o gate.
+#
+# OPENBOT_TRUST_CHECKS e OPENBOT_TRUST_BASELINE apontam para checks/baseline
+# confiáveis, fora do repo avaliado. O driver openbot-dev usa isso para rodar o
+# gate contra um worktree sem ler checks.tsv que o agente pode reescrever.
 set -eu
 
 repo=${1:-.}
-cd "$repo" 2>/dev/null || { printf 'trust-check: repo inexistente: %s\n' "$repo" >&2; exit 66; }
+repo=$(cd "$repo" 2>/dev/null && pwd) || { printf 'trust-check: repo inexistente: %s\n' "$repo" >&2; exit 66; }
+cd "$repo"
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { printf 'trust-check: nao e repo git: %s\n' "$repo" >&2; exit 66; }
 
 trust=.agents/trust
-checks=$trust/checks.tsv
-baseline=$trust/baseline.json
+checks=${OPENBOT_TRUST_CHECKS:-$trust/checks.tsv}
+baseline=${OPENBOT_TRUST_BASELINE:-$trust/baseline.json}
 mode=compare
+accept_failing=0
 
 case ${2:-} in
   '') ;;
-  --baseline) mode=baseline ;;
+  --baseline)
+    mode=baseline
+    [ "${3:-}" = "--accept-failing" ] && accept_failing=1
+    ;;
   --json) mode=json ;;
-  *) printf 'usage: trust-check [repo] [--baseline|--json]\n' >&2; exit 64 ;;
+  *) printf 'usage: trust-check [repo] [--baseline [--accept-failing]|--json]\n' >&2; exit 64 ;;
 esac
 
 [ -f "$checks" ] || { printf 'trust-check: sem %s\n' "$checks" >&2; exit 65; }
@@ -30,7 +40,7 @@ while IFS="$(printf '\t')" read -r name cmd; do
   [ -n "${name:-}" ] || continue
   case "$name" in \#*) continue ;; esac
   set +e
-  (cd "$repo" && sh -c "$cmd") > "$tmp/out" 2>&1
+  (sh -c "$cmd") > "$tmp/out" 2>&1
   rc=$?
   set -e
   hash=$(sha256sum "$tmp/out" | cut -c1-12)
@@ -39,16 +49,25 @@ done < "$checks"
 
 case "$mode" in
   baseline)
-    python3 - "$result" "$baseline" <<'PY'
-import json, sys
+    python3 - "$result" "$baseline" "$accept_failing" <<'PY'
+import json, os, shutil, sys
 rows = {}
 for line in open(sys.argv[1]):
     name, status, digest = line.rstrip('\n').split('\t')
     rows[name] = {"status": int(status), "hash": digest}
+failing = [name for name, v in rows.items() if v["status"] != 0]
+if failing and sys.argv[3] != "1":
+    print("baseline recusada: checks falhando: " + ", ".join(failing), file=sys.stderr)
+    print("use --accept-failing para registrar como divida", file=sys.stderr)
+    sys.exit(70)
+for name in failing:
+    rows[name]["debt"] = True
+if os.path.exists(sys.argv[2]):
+    shutil.copyfile(sys.argv[2], sys.argv[2] + '.bak')
 with open(sys.argv[2], 'w') as f:
     json.dump(rows, f, indent=2, sort_keys=True)
     f.write('\n')
-print(f"baseline capturado: {len(rows)} checks")
+print(f"baseline capturado: {len(rows)} checks; dividas={len(failing)}")
 PY
     ;;
   compare | json)
@@ -59,27 +78,34 @@ for line in open(sys.argv[1]):
     name, status, digest = line.rstrip('\n').split('\t')
     current[name] = {"status": int(status), "hash": digest}
 base = json.load(open(sys.argv[2])) if os.path.exists(sys.argv[2]) else {}
-regressions = []
+regressions, debts = [], []
 for name, now in sorted(current.items()):
-    was = base.get(name)
-    if was is None:
+    was = base.get(name, {})
+    if not was:
         verdict = "NEW"
-    elif now["status"] == 0 and was["status"] != 0:
+    elif now["status"] == 0 and was.get("status", 0) != 0:
         verdict = "IMPROVED"
-    elif now["status"] != 0 and was["status"] == 0:
+    elif now["status"] != 0 and was.get("status", 0) == 0:
         verdict = "REGRESSION"
         regressions.append(name)
-    elif now["hash"] != was["hash"]:
+    elif now["status"] != 0:
+        verdict = "DEBT"
+        debts.append(name)
+    elif now["hash"] != was.get("hash"):
         verdict = "CHANGED"
     else:
         verdict = "SAME"
     now["verdict"] = verdict
+    now["was"] = {"status": was.get("status"), "hash": was.get("hash")}
     if sys.argv[3] == "json":
         print(json.dumps({"check": name, **now}, sort_keys=True))
     else:
         print(f"{name}\t{verdict}\tstatus={now['status']}\thash={now['hash']}")
-if sys.argv[3] != "json" and regressions:
-    print("regressoes: " + ", ".join(regressions), file=sys.stderr)
+if sys.argv[3] != "json":
+    if regressions:
+        print("regressoes: " + ", ".join(regressions), file=sys.stderr)
+    if debts:
+        print("dividas: " + ", ".join(debts), file=sys.stderr)
 sys.exit(1 if regressions else 0)
 PY
     ;;

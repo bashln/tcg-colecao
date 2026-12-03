@@ -60,3 +60,5 @@ trash/
 web/.env
 web/.env.*
 !web/.env.example
+
+.agents/trust/*.bak
