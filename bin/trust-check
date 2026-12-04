@@ -18,6 +18,7 @@ checks=${OPENBOT_TRUST_CHECKS:-$trust/checks.tsv}
 baseline=${OPENBOT_TRUST_BASELINE:-$trust/baseline.json}
 mode=compare
 accept_failing=0
+static_only=0
 
 case ${2:-} in
   '') ;;
@@ -26,7 +27,8 @@ case ${2:-} in
     [ "${3:-}" = "--accept-failing" ] && accept_failing=1
     ;;
   --json) mode=json ;;
-  *) printf 'usage: trust-check [repo] [--baseline [--accept-failing]|--json]\n' >&2; exit 64 ;;
+  --static) static_only=1 ;;
+  *) printf 'usage: trust-check [repo] [--baseline [--accept-failing]|--json|--static]\n' >&2; exit 64 ;;
 esac
 
 [ -f "$checks" ] || { printf 'trust-check: sem %s\n' "$checks" >&2; exit 65; }
@@ -39,6 +41,8 @@ result="$tmp/result.tsv"
 while IFS="$(printf '\t')" read -r name cmd; do
   [ -n "${name:-}" ] || continue
   case "$name" in \#*) continue ;; esac
+  # --static roda o que o pre-commit pode pagar: sem suite de runtime.
+  if [ "$static_only" -eq 1 ] && [ "$name" = runtime ]; then continue; fi
   set +e
   (sh -c "$cmd") > "$tmp/out" 2>&1
   rc=$?
