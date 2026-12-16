@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tcg.app.R
+import app.tcg.app.ui.components.CardImage
 import app.tcg.app.ui.components.PricePaidEditor
 import app.tcg.app.ui.components.PriceRow
 import app.tcg.app.ui.components.SectionHeader
@@ -70,7 +71,6 @@ import app.tcg.core.domain.model.Attack
 import app.tcg.core.domain.model.Card
 import app.tcg.core.domain.model.CardVariant
 import app.tcg.core.domain.model.Condition
-import coil.compose.AsyncImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -285,8 +285,8 @@ internal fun HeroCard(card: Card) {
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large),
         contentAlignment = Alignment.Center,
     ) {
-        AsyncImage(
-            model = card.imageUrl,
+        CardImage(
+            card = card,
             contentDescription = stringResource(R.string.cd_card_image),
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize().padding(20.dp),
@@ -369,9 +369,9 @@ private fun PriceSection(
                     )
                     androidx.compose.material3.OutlinedTextField(
                         value = priceInput,
-                        onValueChange = { priceInput = it.replace(',', '.') },
+                        onValueChange = { priceInput = it },
                         label = { Text("Valor em R$") },
-                        placeholder = { Text("Ex: 12.50") },
+                        placeholder = { Text("Ex: 12,50") },
                         singleLine = true,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
@@ -381,15 +381,16 @@ private fun PriceSection(
                 }
             },
             confirmButton = {
+                val parsedPrice = priceInput.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
                 Button(
                     onClick = {
-                        val parsed = priceInput.toDoubleOrNull()
-                        if (parsed != null && parsed >= 0) {
+                        val parsed = parsedPrice
+                        if (parsed != null) {
                             onSaveLigaPrice?.invoke(parsed)
                             showEditDialog = false
                         }
                     },
-                    enabled = priceInput.toDoubleOrNull() != null && (priceInput.toDoubleOrNull() ?: -1.0) >= 0.0,
+                    enabled = parsedPrice != null,
                 ) {
                     Text(stringResource(R.string.collection_edit_save))
                 }

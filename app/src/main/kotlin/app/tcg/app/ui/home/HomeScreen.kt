@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tcg.app.R
+import app.tcg.app.ui.components.CardImage
 import app.tcg.app.ui.components.CollectionKeyNumbers
 import app.tcg.app.ui.components.EmptyState
 import app.tcg.app.ui.components.LoadingState
@@ -60,7 +61,6 @@ import app.tcg.core.domain.model.CurrentHoldingsHistory
 import app.tcg.core.domain.model.HistoryContinuity
 import app.tcg.core.domain.stats.CollectionStats
 import app.tcg.core.domain.valuation.Valuation
-import coil.compose.AsyncImage
 
 @Composable
 fun HomeScreen(
@@ -175,8 +175,8 @@ private fun MostValuableRow(entry: CollectionEntry, priceSource: PriceSource, on
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
                 contentAlignment = Alignment.Center,
             ) {
-                AsyncImage(
-                    model = card.imageUrl,
+                CardImage(
+                    card = card,
                     contentDescription = stringResource(R.string.cd_card_image),
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize().padding(2.dp),

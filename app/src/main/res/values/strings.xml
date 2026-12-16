@@ -262,6 +262,7 @@
     <string name="account_intro">A conta é opcional. Sua coleção fica salva neste aparelho e funciona offline. Entre ou crie uma conta para poder sincronizar depois.</string>
     <string name="account_email">E-mail</string>
     <string name="account_password">Senha</string>
+    <string name="account_password_minimum">Mínimo de 8 caracteres.</string>
     <string name="account_sign_in">Entrar</string>
     <string name="account_sign_up">Criar conta</string>
     <string name="account_switch_to_sign_up">Novo por aqui? Criar conta</string>
@@ -374,7 +375,7 @@
     <string name="profile_backup_disable_title">Desativar criptografia?</string>
     <string name="profile_backup_disable_help">As próximas cópias serão gravadas sem senha. As cópias criptografadas que já existem continuarão exigindo a senha anterior.</string>
     <string name="profile_backup_password_title">Proteger cópias com senha</string>
-    <string name="profile_backup_password_help">A senha protege os arquivos exportados e é guardada cifrada neste aparelho para as próximas cópias automáticas. Guarde-a em outro lugar: não é possível recuperá-la. Alterar a senha protege as novas cópias; as antigas continuam usando a senha anterior. Cópias criptografadas precisam ser abertas neste app e não podem ser importadas diretamente pela aplicação web.</string>
+    <string name="profile_backup_password_help">A senha protege os arquivos exportados e é guardada cifrada neste aparelho para as próximas cópias automáticas. Guarde-a em outro lugar: não é possível recuperá-la. Alterar a senha protege as novas cópias; as antigas continuam usando a senha anterior. Cópias criptografadas precisam ser abertas neste app e não podem ser importadas diretamente pela aplicação web. A senha deve ter de 12 a 256 caracteres.</string>
     <string name="profile_backup_password">Senha</string>
     <string name="profile_backup_password_confirm">Confirmar senha</string>
     <string name="profile_backup_password_mismatch">As senhas não coincidem.</string>

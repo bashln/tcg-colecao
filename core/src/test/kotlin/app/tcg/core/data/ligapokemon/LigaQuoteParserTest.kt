@@ -81,6 +81,13 @@ class LigaQuoteParserTest {
     }
 
     @Test
+    fun zero_and_negative_quotes_are_ignored() {
+        assertNull(LigaQuoteParser.parse("""[{"num":"1","price":{"0":{"m":0},"2":{"m":-5}}}]"""))
+        assertNull(LigaQuoteParser.parse("""[{"num":"1","price":{"0":{"m":"-0.01"}}}]"""))
+        assertEquals(10.0, LigaQuoteParser.parse("""[{"num":"1","price":{"0":{"m":10.0},"2":{"m":0}}}]""")?.normalMedium)
+    }
+
+    @Test
     fun entry_without_any_quote_returns_null() {
         val json = """[{"num": "175", "price": {"2": [], "0": {}}}]"""
 

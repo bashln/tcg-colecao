@@ -81,6 +81,7 @@ class CardDetailViewModel(
     }
 
     suspend fun updateLigaPokemonPrice(priceInBrl: Double) {
+        if (!priceInBrl.isFinite() || priceInBrl <= 0) return
         val cardRepo = cardRepository ?: return
         val currentVariant = _state.value.variant
         val money = Money(priceInBrl, Currency.BRL)

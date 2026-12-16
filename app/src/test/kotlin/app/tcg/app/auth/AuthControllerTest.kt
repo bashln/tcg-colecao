@@ -21,6 +21,8 @@ class AuthControllerTest {
         var refreshError: AuthError? = null
         var signOutThrows = false
         var deleteError: AuthError? = null
+        val deleteErrors = ArrayDeque<AuthError>()
+        val deleteAttemptTokens = mutableListOf<String>()
         val signedOutTokens = mutableListOf<String>()
         val deletedTokens = mutableListOf<String>()
         var refreshCalls = 0
@@ -49,7 +51,9 @@ class AuthControllerTest {
         }
 
         override suspend fun deleteAccount(accessToken: String) {
-            deleteError?.let { throw AuthRemoteException(it, "delete failed") }
+            deleteAttemptTokens += accessToken
+            val queued = if (deleteErrors.isNotEmpty()) deleteErrors.removeFirst() else deleteError
+            queued?.let { throw AuthRemoteException(it, "delete failed") }
             deletedTokens += accessToken
         }
     }
@@ -93,8 +97,9 @@ class AuthControllerTest {
 
     @Test
     fun `start is signed out when no session is stored`() = runTest {
-        controller().start()
-        assertEquals(AuthState.SignedOut, controller().state.value)
+        val controller = controller()
+        controller.start()
+        assertEquals(AuthState.SignedOut, controller.state.value)
     }
 
     @Test
@@ -279,6 +284,25 @@ class AuthControllerTest {
         assertTrue(controller.state.value is AuthState.SignedIn)
         assertEquals("access-1", store.session?.accessToken)
         assertTrue(remote.deletedTokens.isEmpty())
+    }
+
+    @Test
+    fun `delete account refreshes a rejected token once and retries with the new token`() = runTest {
+        remote.signInResult = session("old-access", "refresh-1")
+        remote.deleteErrors.add(AuthError.InvalidCredentials)
+        remote.refreshResult = session("new-access", "refresh-2")
+        val controller = controller()
+        controller.signIn("a@example.com", "pw")
+
+        val result = controller.deleteAccount()
+
+        assertEquals(AuthResult.Success(AuthState.SignedOut), result)
+        assertEquals(listOf("old-access", "new-access"), remote.deleteAttemptTokens)
+        assertEquals(listOf("new-access"), remote.deletedTokens)
+        assertEquals(1, remote.refreshCalls)
+        assertEquals(AuthState.SignedOut, controller.state.value)
+        assertNull(store.session)
+        assertEquals(1, store.clears)
     }
 
     @Test

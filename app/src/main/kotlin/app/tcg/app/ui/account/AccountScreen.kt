@@ -75,6 +75,7 @@ fun AccountScreen(
             onResolveConflict = onResolveConflict,
             onSignOut = onSignOut,
             onDeleteAccount = onDeleteAccount,
+            onDismissError = onDismissError,
             onBack = onBack,
             modifier = modifier,
         )
@@ -151,6 +152,11 @@ private fun SignedOutAccount(
             value = password,
             onValueChange = { password = it },
             label = { Text(stringResource(R.string.account_password)) },
+            supportingText = if (isSignUp) {
+                { Text(stringResource(R.string.account_password_minimum)) }
+            } else {
+                null
+            },
             singleLine = true,
             enabled = !state.submitting,
             visualTransformation = PasswordVisualTransformation(),
@@ -162,7 +168,8 @@ private fun SignedOutAccount(
             onClick = {
                 if (isSignUp) onSignUp(email.trim(), password) else onSignIn(email.trim(), password)
             },
-            enabled = !state.submitting && email.isNotBlank() && password.isNotBlank(),
+            enabled = !state.submitting && email.isNotBlank() &&
+                (if (isSignUp) password.length >= 8 else password.isNotBlank()),
             modifier = Modifier.fillMaxWidth(),
         ) {
             if (state.submitting) {
@@ -204,6 +211,7 @@ private fun SignedInAccount(
     onResolveConflict: (String, SyncConflictResolution) -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
+    onDismissError: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
@@ -228,7 +236,7 @@ private fun SignedInAccount(
         if (state.error != null || state.errorMessage != null) {
             ErrorText(
                 text = state.errorMessage ?: stringResource(state.error!!.toReadableStringRes()),
-                onDismiss = {},
+                onDismiss = onDismissError,
             )
         }
 

@@ -31,9 +31,10 @@ class RoomCardListRepository(
         lists.observeLists().map { rows -> rows.map { it.toSummary() } }
 
     override fun observeList(listId: String): Flow<CardListDetail?> =
-        combine(lists.observeList(listId), lists.observeCards(listId)) { list, cardRows ->
+        combine(lists.observeList(listId), lists.observeCards(listId), cards.observeAllPrices()) { list, cardRows, prices ->
+            val pricesByCard = prices.groupBy { it.cardId }
             list?.let { cardList ->
-                CardListDetail(cardList.toList(), cardRows.map { row -> row.toCard(cards.pricesFor(row.id)) })
+                CardListDetail(cardList.toList(), cardRows.map { row -> row.toCard(pricesByCard[row.id].orEmpty()) })
             }
         }
 

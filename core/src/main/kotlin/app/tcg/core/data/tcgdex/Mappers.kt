@@ -13,23 +13,28 @@ import kotlinx.serialization.json.JsonPrimitive
 
 private const val IMAGE_SUFFIX = "/high.webp"
 
-internal fun TcgdexCardDto.toCard(): Card = Card(
-    id = id,
-    name = name.orEmpty(),
-    setId = set?.id ?: id.substringBeforeLast('-'),
-    setName = set?.name.orEmpty(),
-    collectorNumber = localId.orEmpty(),
-    rarity = rarity,
-    hp = hp,
-    types = types.orEmpty(),
-    attacks = attacks.orEmpty().map { it.toAttack() },
-    imageUrl = image?.takeIf { it.isNotBlank() }?.let { it + IMAGE_SUFFIX } ?: tcgplayerProductImage(),
-    variants = variantsDetailed.orEmpty().mapNotNull { variantFromType(it.type) }.toSet(),
-    prices = prices(),
-    // The printed denominator ("NNN/TTT") is TCGdex's `official` count; `total` also counts
-    // unnumbered secret rares and is never what the card shows.
-    setTotal = set?.cardCount?.official,
-)
+internal fun TcgdexCardDto.toCard(): Card {
+    val tcgdexImage = image?.takeIf { it.isNotBlank() }?.let { it + IMAGE_SUFFIX }
+    val tcgplayerImage = tcgplayerProductImage()
+    return Card(
+        id = id,
+        name = name.orEmpty(),
+        setId = set?.id ?: id.substringBeforeLast('-'),
+        setName = set?.name.orEmpty(),
+        collectorNumber = localId.orEmpty(),
+        rarity = rarity,
+        hp = hp,
+        types = types.orEmpty(),
+        attacks = attacks.orEmpty().map { it.toAttack() },
+        imageUrl = tcgdexImage ?: tcgplayerImage,
+        variants = variantsDetailed.orEmpty().mapNotNull { variantFromType(it.type) }.toSet(),
+        prices = prices(),
+        // The printed denominator ("NNN/TTT") is TCGdex's `official` count; `total` also counts
+        // unnumbered secret rares and is never what the card shows.
+        setTotal = set?.cardCount?.official,
+        fallbackImageUrl = tcgplayerImage.takeIf { tcgdexImage != null && tcgplayerImage != null },
+    )
+}
 
 /**
  * TCGdex omits `image` for a few printings (the whole `mep` promo set, for one), but its

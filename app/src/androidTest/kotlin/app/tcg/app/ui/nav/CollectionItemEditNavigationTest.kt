@@ -3,18 +3,14 @@ package app.tcg.app.ui.nav
 import androidx.room.Room
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.navigation.compose.rememberNavController
 import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.tcg.app.ui.theme.TcgTheme
-import app.tcg.app.ui.card.CollectionItemEditTags
 import app.tcg.app.auth.AuthController
 import app.tcg.app.auth.AuthRemote
 import app.tcg.app.auth.AuthSession
@@ -98,6 +94,7 @@ class CollectionItemEditNavigationTest {
                 override suspend fun signIn(email: String, password: String): AuthSession = error("unused")
                 override suspend fun refresh(refreshToken: String): AuthSession = error("unused")
                 override suspend fun signOut(accessToken: String) = Unit
+                override suspend fun deleteAccount(accessToken: String) = Unit
             },
             store = object : SessionStore {
                 override suspend fun read(): AuthSession? = null
@@ -152,8 +149,7 @@ class CollectionItemEditNavigationTest {
         }
         rule.onNodeWithText("Editar carta").assertIsDisplayed()
         rule.onNodeWithContentDescription("Aumentar quantidade").performClick()
-        rule.onNodeWithTag(CollectionItemEditTags.LIST).performScrollToNode(hasText("Salvar alterações"))
-        rule.onNodeWithText("Salvar alterações").performClick()
+        rule.onNodeWithText("Salvar alterações").assertIsDisplayed().performClick()
 
         rule.waitUntil(timeoutMillis = 5_000) { repository.updatedItem != null }
         rule.runOnIdle {

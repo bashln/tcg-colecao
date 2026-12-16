@@ -103,6 +103,8 @@ export function parseCatalogCard(raw: unknown): CardSummary | null {
   const count = set !== null && isRecord(set.cardCount) ? set.cardCount : null
   const image = string(raw.image)
   const variantsRaw = Array.isArray(raw.variants_detailed) ? raw.variants_detailed : []
+  const tcgdexImage = image !== null && image.startsWith('https://') ? `${image}/high.webp` : null
+  const tcgplayerImage = tcgplayerProductImage(variantsRaw)
   const variants: CardVariant[] = []
   const prices: MarketQuote[] = []
   for (const candidate of variantsRaw) {
@@ -118,7 +120,8 @@ export function parseCatalogCard(raw: unknown): CardSummary | null {
     setId: string(set?.id) ?? id.substring(0, id.lastIndexOf('-')),
     setName: string(set?.name) ?? string(set?.id) ?? 'Expansão não informada',
     collectorNumber: string(raw.localId) ?? '',
-    imageUrl: image !== null && image.startsWith('https://') ? `${image}/high.webp` : tcgplayerProductImage(variantsRaw),
+    imageUrl: tcgdexImage ?? tcgplayerImage,
+    fallbackImageUrl: tcgdexImage !== null && tcgplayerImage !== null ? tcgplayerImage : null,
     variants,
     prices,
     setTotal: positiveInteger(count?.official),
@@ -155,9 +158,9 @@ function parseArray(raw: unknown): { cards: CardSummary[]; invalidCount: number 
 
 export async function searchCatalog(query: string): Promise<CatalogResult<CardSummary[]>> {
   const trimmed = query.trim()
-  if (trimmed.length < 2) return { kind: 'unavailable', message: 'Digite ao menos duas letras ou números para buscar.' }
+  const isNumber = /^\d{1,4}$/.test(trimmed) || /^(?:TG|GG|SV|SWSH|SM|XY|BW)\d{1,4}$/i.test(trimmed)
+  if (!isNumber && trimmed.length < 2) return { kind: 'unavailable', message: 'Digite ao menos duas letras ou números para buscar.' }
   try {
-    const isNumber = /^\d{1,4}$/.test(trimmed) || /^(?:TG|GG|SV|SWSH|SM|XY|BW)\d{1,4}$/i.test(trimmed)
     const params = new URLSearchParams({ [isNumber ? 'localId' : 'name']: trimmed })
     const result = parseArray(await fetchJson('/cards', params))
     if (result === null) return { kind: 'unavailable', message: 'O catálogo respondeu em um formato inesperado. Tente novamente.' }

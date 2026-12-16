@@ -11,7 +11,6 @@ import app.tcg.app.data.backup.ImportTicket
 import app.tcg.app.data.preferences.AppPreferences
 import app.tcg.app.data.prices.PriceRefresher
 import app.tcg.core.data.repository.CollectionRepository
-import app.tcg.core.domain.model.CollectionEntry
 import app.tcg.core.domain.model.PriceSource
 import app.tcg.core.domain.stats.CollectionStats
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,7 +59,6 @@ class ProfileViewModel(
             } catch (_: Exception) {
                 null
             }
-            if (report != null) refreshedEntries.value = repository.list()
             refreshStatus.value = RefreshStatus(
                 refreshing = false,
                 message = if (report == null) {
@@ -85,11 +83,8 @@ class ProfileViewModel(
     private val importPasswordRequired = MutableStateFlow(false)
     private var pendingImportBytes: ByteArray? = null
 
-    /** Re-read after a price refresh: the collection flow does not re-emit when only prices change. */
-    private val refreshedEntries = MutableStateFlow<List<CollectionEntry>?>(null)
-
-    private val statsFlow = combine(repository.observe(), selectedPriceSource, refreshedEntries) { entries, source, override ->
-        Pair(CollectionStats.compute(override ?: entries, source), source)
+    private val statsFlow = combine(repository.observe(), selectedPriceSource) { entries, source ->
+        Pair(CollectionStats.compute(entries, source), source)
     }
 
     private val coreState = combine(

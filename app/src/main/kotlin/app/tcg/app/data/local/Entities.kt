@@ -30,6 +30,7 @@ data class CardEntity(
     val attacks: List<Attack>,
     val variants: Set<CardVariant>,
     val setTotal: Int?,
+    val fallbackImageUrl: String? = null,
 )
 
 @Entity(

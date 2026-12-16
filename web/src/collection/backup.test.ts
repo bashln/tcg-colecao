@@ -44,6 +44,43 @@ test('backup import accepts a card from a set whose id contains a dot', () => {
   assert.equal(parsed.kind, 'valid')
 })
 
+test('backup import accepts Android-shaped BRL purchases and LigaPokemon quotes', () => {
+  const cardId = parseCardId('base1-4')!
+  const parsed = parseCollectionBackup({
+    format: 'tcg-colecao-web-1',
+    exportedAt: '2026-12-16T12:00:00.000Z',
+    entries: [
+      {
+        item: {
+          id: 'item-brl-0001',
+          cardId,
+          quantity: 1,
+          variant: 'NORMAL',
+          condition: 'NEAR_MINT',
+          pricePaid: { amount: 8.5, currency: 'BRL' },
+          addedAt: 1700000000,
+          revision: 1,
+          configurationKey: configurationKey(cardId, 'NORMAL', 'NEAR_MINT'),
+        },
+        card: {
+          id: cardId,
+          name: 'Charizard',
+          setId: 'base1',
+          setName: 'Base Set',
+          collectorNumber: '4',
+          imageUrl: null,
+          variants: ['NORMAL'],
+          prices: [
+            { source: 'LIGAPOKEMON', variant: 'NORMAL', currency: 'BRL', amount: 0.58, updatedAt: null },
+          ],
+          setTotal: 102,
+        },
+      },
+    ],
+  })
+  assert.equal(parsed.kind, 'valid')
+})
+
 test('backup import requires HTTPS for card image URLs', () => {
   const cardId = parseCardId('swsh3-136')!
   const baseEntry = {

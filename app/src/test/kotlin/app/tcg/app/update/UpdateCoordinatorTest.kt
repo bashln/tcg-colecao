@@ -207,6 +207,7 @@ class UpdateCoordinatorTest {
         gate.complete(Unit)
         advanceUntilIdle()
         assertTrue(c.state.value is UpdateState.Ready)
-        assertTrue(job.isActive || job.isCompleted)
+        assertTrue(job.isCompleted)
+        assertFalse(job.isActive)
     }
 }

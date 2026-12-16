@@ -36,6 +36,7 @@ class AccountScreenTest {
         onSyncNow: () -> Unit = {},
         onResolveConflict: (String, SyncConflictResolution) -> Unit = { _, _ -> },
         onDeleteAccount: () -> Unit = {},
+        onDismissError: () -> Unit = {},
     ) {
         compose.setContent {
             AccountScreen(
@@ -46,7 +47,7 @@ class AccountScreenTest {
                 onCancelLink = onCancelLink,
                 onSyncNow = onSyncNow,
                 onResolveConflict = onResolveConflict,
-                onSignOut = {}, onDeleteAccount = onDeleteAccount, onDismissError = {},
+                onSignOut = {}, onDeleteAccount = onDeleteAccount, onDismissError = onDismissError,
             )
         }
     }
@@ -76,6 +77,27 @@ class AccountScreenTest {
         screen(AccountUiState(signedIn = false))
         compose.onNodeWithText("Entrar").assertExists()
         compose.onNodeWithText("E-mail").assertExists()
+    }
+
+    @Test
+    fun sign_up_shows_the_password_minimum() {
+        screen(AccountUiState(signedIn = false))
+        compose.onNodeWithText("Novo por aqui? Criar conta").performClick()
+        compose.onNodeWithText("Mínimo de 8 caracteres.").assertExists()
+    }
+
+    @Test
+    fun signed_in_error_can_be_dismissed() {
+        var dismissed = 0
+        screen(
+            state = AccountUiState(
+                signedIn = true, email = "a@example.com",
+                linkState = LinkState.LocalOnly, error = AccountError.NETWORK,
+            ),
+            onDismissError = { dismissed += 1 },
+        )
+        compose.onNodeWithText("Fechar").performClick()
+        compose.runOnIdle { assertEquals(1, dismissed) }
     }
 
     @Test

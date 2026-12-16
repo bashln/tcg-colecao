@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [CardEntity::class, CollectionItemEntity::class, CardPriceEntity::class, CardPriceObservationEntity::class, SyncBindingEntity::class, SyncOutboxEntity::class, SyncCursorEntity::class, SyncConflictEntity::class, BackupStateEntity::class, BackupGenerationEntity::class, BackupImportMarkerEntity::class, CardListEntity::class, CardListMemberEntity::class],
-    version = 11,
+    version = 12,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -230,6 +230,12 @@ abstract class TcgDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `card_prices` ADD COLUMN `condition` TEXT")
                 db.execSQL("ALTER TABLE `card_prices` ADD COLUMN `language` TEXT")
+            }
+        }
+
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cards ADD COLUMN fallbackImageUrl TEXT")
             }
         }
     }

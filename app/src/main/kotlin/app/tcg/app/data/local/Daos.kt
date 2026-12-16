@@ -42,6 +42,9 @@ abstract class CardDao {
     @Query("SELECT * FROM card_prices WHERE cardId = :cardId")
     abstract suspend fun pricesFor(cardId: String): List<CardPriceEntity>
 
+    @Query("SELECT * FROM card_prices")
+    abstract fun observeAllPrices(): Flow<List<CardPriceEntity>>
+
     @Query("DELETE FROM card_prices WHERE cardId = :cardId AND source IN (:sources)")
     abstract suspend fun deletePricesForSources(cardId: String, sources: List<PriceSource>)
 

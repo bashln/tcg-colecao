@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  collectionEstimate, configurationKey, mergeQuotes, missingFromCompleteCatalog, nextRevision, parseCardId, parseItemDraft, quoteFor,
+  collectionEstimate, configurationKey, draftFromItem, emptyDraft, mergeQuotes, missingFromCompleteCatalog, nextRevision,
+  parseCardId, parseItemDraft, quoteFor,
 } from './model.ts'
 import type { CardSummary, CollectionEntry, MarketQuote, SetCoverage } from './model.ts'
 
@@ -49,6 +50,15 @@ test('draft validation keeps purchase amount and currency separate from catalog 
   })
   assert.equal(parseItemDraft({ quantity: '0', variant: 'NORMAL', condition: 'NEAR_MINT', paidAmount: '', paidCurrency: 'USD' }).kind, 'invalid')
   assert.equal(parseItemDraft({ quantity: '1', variant: 'NORMAL', condition: 'NEAR_MINT', paidAmount: '-1', paidCurrency: 'USD' }).kind, 'invalid')
+})
+
+test('purchase drafts accept BRL and default to the Android currency', () => {
+  assert.deepEqual(parseItemDraft({ quantity: '1', variant: 'NORMAL', condition: 'NEAR_MINT', paidAmount: '12,50', paidCurrency: 'BRL' }), {
+    kind: 'valid', quantity: 1, variant: 'NORMAL', condition: 'NEAR_MINT', pricePaid: { amount: 12.5, currency: 'BRL' },
+  })
+  assert.equal(emptyDraft(card).paidCurrency, 'BRL')
+  assert.equal(draftFromItem(owned.item).paidCurrency, 'USD')
+  assert.equal(draftFromItem({ ...owned.item, pricePaid: null }).paidCurrency, 'BRL')
 })
 
 test('market totals use only matching source and currency, with visible quote coverage', () => {

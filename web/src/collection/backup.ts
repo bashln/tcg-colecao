@@ -31,7 +31,7 @@ const moneySchema = z.object({
 }).strict()
 
 const quoteSchema = moneySchema.extend({
-  source: z.enum(['TCGPLAYER', 'CARDMARKET']),
+  source: z.enum(['TCGPLAYER', 'CARDMARKET', 'LIGAPOKEMON']),
   variant: z.enum(VARIANTS),
   updatedAt: z.string().nullable(),
 }).strict()

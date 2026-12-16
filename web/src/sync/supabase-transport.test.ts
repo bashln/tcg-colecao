@@ -318,6 +318,37 @@ test('pull converts remote minor units back to purchase money', async () => {
   assert.deepEqual(operation.item.pricePaid, { amount: 12.34, currency: 'USD' })
 })
 
+test('pull accepts a remote purchase price in BRL', async () => {
+  const { http } = httpStub({
+    pull_collection_operations: {
+      operations: [{
+        opId: '10000000-0000-4000-8000-000000000005',
+        serverSequence: 1,
+        deviceId: '20000000-0000-4000-8000-000000000001',
+        itemId: '00000000-0000-4000-8000-000000000001',
+        kind: 'create',
+        baseRevision: null,
+        item: {
+          id: '00000000-0000-4000-8000-000000000001',
+          cardId: 'base1-4',
+          quantity: 1,
+          variant: 'NORMAL',
+          condition: 'NEAR_MINT',
+          pricePaid: { amount: 1250, currency: 'BRL' },
+          addedAt: 1_791_667_200_000,
+        },
+      }],
+      highWater: 1,
+    },
+  })
+
+  const page = await createSupabaseTransport({ http }).pull('account-a', 0)
+  const operation = page.operations[0]?.operation
+
+  assert.ok(operation?.kind === 'create')
+  assert.deepEqual(operation.item.pricePaid, { amount: 12.5, currency: 'BRL' })
+})
+
 test('prepareLink sends a canonical local snapshot in minor units and parses the server preview', async () => {
   const cloudItemId = parseItemId('00000000-0000-4000-8000-000000000002')!
   const { http, record } = httpStub({

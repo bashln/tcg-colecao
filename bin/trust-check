@@ -6,6 +6,8 @@
 # OPENBOT_TRUST_CHECKS e OPENBOT_TRUST_BASELINE apontam para checks/baseline
 # confiáveis, fora do repo avaliado. O driver openbot-dev usa isso para rodar o
 # gate contra um worktree sem ler checks.tsv que o agente pode reescrever.
+# Sem override, a comparação lê a versão de HEAD: um commit que apaga um check
+# ou reescreve a baseline não passa só por editar a árvore de trabalho.
 set -eu
 
 repo=${1:-.}
@@ -31,10 +33,44 @@ case ${2:-} in
   *) printf 'usage: trust-check [repo] [--baseline [--accept-failing]|--json|--static]\n' >&2; exit 64 ;;
 esac
 
-[ -f "$checks" ] || { printf 'trust-check: sem %s\n' "$checks" >&2; exit 65; }
-
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+
+# Fonte confiável para comparar: o que está commitado em HEAD, não o que o
+# avaliado acabou de escrever. --baseline grava na árvore de propósito.
+using_head_checks=0
+if [ "$mode" != baseline ]; then
+  prefix=$(git rev-parse --show-prefix 2>/dev/null || true)
+  if [ -z "${OPENBOT_TRUST_CHECKS:-}" ] \
+     && git show "HEAD:${prefix}${trust}/checks.tsv" >"$tmp/checks.tsv" 2>/dev/null; then
+    checks=$tmp/checks.tsv
+    using_head_checks=1
+  fi
+  if [ -z "${OPENBOT_TRUST_BASELINE:-}" ] \
+     && git show "HEAD:${prefix}${trust}/baseline.json" >"$tmp/baseline.json" 2>/dev/null; then
+    baseline=$tmp/baseline.json
+  fi
+fi
+
+# Remover um check da árvore é regressão, mesmo que a baseline acompanhe.
+if [ "$using_head_checks" -eq 1 ] && [ -f "$trust/checks.tsv" ]; then
+  awk -F'\t' 'NF && $1 !~ /^#/ {print $1}' "$checks" | sort -u >"$tmp/head.names"
+  awk -F'\t' 'NF && $1 !~ /^#/ {print $1}' "$trust/checks.tsv" | sort -u >"$tmp/tree.names"
+  if comm -23 "$tmp/head.names" "$tmp/tree.names" >"$tmp/removed.names" && [ -s "$tmp/removed.names" ]; then
+    if [ "$mode" = json ]; then
+      while IFS= read -r n; do
+        printf '{"check": "%s", "verdict": "REMOVED", "status": null, "hash": null}\n' "$n"
+      done <"$tmp/removed.names"
+    else
+      while IFS= read -r n; do printf '%s\tREMOVED\tstatus=-\n' "$n"; done <"$tmp/removed.names"
+      printf 'trust-check: check removido da arvore: %s\n' "$(tr '\n' ' ' <"$tmp/removed.names")" >&2
+    fi
+    exit 1
+  fi
+fi
+
+[ -f "$checks" ] || { printf 'trust-check: sem %s\n' "$checks" >&2; exit 65; }
+
 result="$tmp/result.tsv"
 
 : > "$result"
@@ -105,6 +141,18 @@ for name, now in sorted(current.items()):
         print(json.dumps({"check": name, **now}, sort_keys=True))
     else:
         print(f"{name}\t{verdict}\tstatus={now['status']}\thash={now['hash']}")
+
+for name in sorted(set(base) - set(current)):
+    was = base[name]
+    if sys.argv[3] == "json":
+        print(json.dumps({"check": name, "verdict": "REMOVED", "status": None,
+                          "hash": None, "was": {"status": was.get("status"),
+                                                "hash": was.get("hash")}},
+                         sort_keys=True))
+    else:
+        print(f"{name}\tREMOVED\tstatus=-")
+    regressions.append(name)
+
 if sys.argv[3] != "json":
     if regressions:
         print("regressoes: " + ", ".join(regressions), file=sys.stderr)

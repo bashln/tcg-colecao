@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -48,7 +49,6 @@ import app.tcg.app.ui.components.EmptyState
 import app.tcg.app.ui.components.LoadingState
 import app.tcg.app.ui.components.PricePaidEditor
 import app.tcg.core.domain.model.CardVariant
-import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -64,7 +64,6 @@ fun CollectionItemEditScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val savedMessage = stringResource(R.string.collection_edit_saved)
     val removedMessage = stringResource(R.string.collection_edit_removed)
     var confirmRemove by remember { mutableStateOf(false) }
 
@@ -134,94 +133,102 @@ fun CollectionItemEditScreen(
             )
             is CollectionItemEditState.Ready -> {
                 val ready = state as CollectionItemEditState.Ready
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(padding).testTag(CollectionItemEditTags.LIST),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            ready.card?.let { card ->
-                                HeroCard(card)
-                                TitleBlock(card)
-                            } ?: Text(
-                                text = "${ready.original.cardId}\n${stringResource(R.string.collection_edit_card_unavailable)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    item {
-                        VariantSelector(
-                            variants = ready.card?.variants?.takeIf { it.isNotEmpty() }?.toList() ?: listOf(ready.variant),
-                            selected = ready.variant,
-                            onSelect = viewModel::selectVariant,
-                        )
-                    }
-                    item {
-                        ConditionSelector(ready.condition, viewModel::selectCondition)
-                    }
-                    item {
-                        QuantityStepper(
-                            quantity = ready.quantity,
-                            onDecrease = { viewModel.setQuantity(ready.quantity - 1) },
-                            onIncrease = { viewModel.setQuantity(ready.quantity + 1) },
-                        )
-                    }
-                    item {
-                        PricePaidEditor(
-                            draft = ready.pricePaid,
-                            onAmountChange = viewModel::setPricePaidAmount,
-                            onCurrencyChange = viewModel::selectPricePaidCurrency,
-                        )
-                    }
-                    ready.error?.let { error ->
+                Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f).testTag(CollectionItemEditTags.LIST),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
                         item {
-                            EditErrorMessage(
-                                error = error,
-                                onReload = { scope.launch { viewModel.load() } },
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                ready.card?.let { card ->
+                                    HeroCard(card)
+                                    TitleBlock(card)
+                                } ?: Text(
+                                    text = "${ready.original.cardId}\n${stringResource(R.string.collection_edit_card_unavailable)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        item {
+                            VariantSelector(
+                                variants = ready.card?.variants?.takeIf { it.isNotEmpty() }?.toList() ?: listOf(ready.variant),
+                                selected = ready.variant,
+                                onSelect = viewModel::selectVariant,
                             )
                         }
-                    }
-                    item {
-                        Button(
-                            enabled = !ready.saving && ready.pricePaidIsValid,
-                            onClick = {
-                                scope.launch {
-                                    if (viewModel.save()) {
-                                        onSaved()
-                                    }
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                        ) {
-                            if (ready.saving) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                        item {
+                            ConditionSelector(ready.condition, viewModel::selectCondition)
+                        }
+                        item {
+                            QuantityStepper(
+                                quantity = ready.quantity,
+                                onDecrease = { viewModel.setQuantity(ready.quantity - 1) },
+                                onIncrease = { viewModel.setQuantity(ready.quantity + 1) },
+                            )
+                        }
+                        item {
+                            PricePaidEditor(
+                                draft = ready.pricePaid,
+                                onAmountChange = viewModel::setPricePaidAmount,
+                                onCurrencyChange = viewModel::selectPricePaidCurrency,
+                            )
+                        }
+                        ready.error?.let { error ->
+                            item {
+                                EditErrorMessage(
+                                    error = error,
+                                    onReload = { scope.launch { viewModel.load() } },
                                 )
+                            }
+                        }
+                        item {
+                            TextButton(
+                                enabled = !ready.saving && !ready.removing,
+                                onClick = { confirmRemove = true },
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                            ) {
+                                Icon(Icons.Outlined.Delete, contentDescription = null)
                                 Spacer(Modifier.size(8.dp))
-                                Text(stringResource(R.string.collection_edit_saving))
-                            } else {
-                                Icon(Icons.Outlined.BookmarkAdd, contentDescription = null)
-                                Spacer(Modifier.size(8.dp))
-                                Text(stringResource(R.string.collection_edit_save))
+                                Text(
+                                    text = stringResource(R.string.collection_edit_remove),
+                                    color = MaterialTheme.colorScheme.error,
+                                )
                             }
                         }
                     }
-                    item {
-                        TextButton(
-                            enabled = !ready.saving && !ready.removing,
-                            onClick = { confirmRemove = true },
-                            modifier = Modifier.fillMaxWidth().height(52.dp),
-                        ) {
-                            Icon(Icons.Outlined.Delete, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text(
-                                text = stringResource(R.string.collection_edit_remove),
-                                color = MaterialTheme.colorScheme.error,
-                            )
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 3.dp,
+                        shadowElevation = 8.dp,
+                    ) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                            Button(
+                                enabled = !ready.saving && ready.pricePaidIsValid,
+                                onClick = {
+                                    scope.launch {
+                                        if (viewModel.save()) {
+                                            onSaved()
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                            ) {
+                                if (ready.saving) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                    )
+                                    Spacer(Modifier.size(8.dp))
+                                    Text(stringResource(R.string.collection_edit_saving))
+                                } else {
+                                    Icon(Icons.Outlined.BookmarkAdd, contentDescription = null)
+                                    Spacer(Modifier.size(8.dp))
+                                    Text(stringResource(R.string.collection_edit_save))
+                                }
+                            }
                         }
                     }
                 }
