@@ -10,11 +10,13 @@ Este documento descreve como o aplicativo TCG Coleção, para Android, e a vers�
 - A foto da carta não sai do aparelho. A leitura do texto acontece no próprio dispositivo.
 - Não há anúncio, rastreamento, perfilamento nem relatório automático de erro.
 - A conta é opcional e serve para sincronizar a mesma coleção entre Android e navegador.
+- Você pode excluir a conta e os dados na nuvem pelo próprio app, sem pedir a ninguém.
 - Você pode exportar a coleção em JSON a qualquer momento, com ou sem conta.
 
 ## Quem responde pelos dados
 
-O projeto é mantido por um desenvolvedor individual, sem empresa. O canal de contato para qualquer pedido relacionado a dados pessoais é a página de issues do repositório, em https://github.com/bashln/tcg-colecao/issues. Não abra uma issue com dados pessoais ou com o arquivo de backup. Descreva o pedido sem anexar a coleção e combine o envio por outro meio se for necessário.
+<!-- revisão humana/jurídica pendente: confirmar prazo e redação do canal. -->
+O projeto é mantido por um desenvolvedor individual, sem empresa. O canal para qualquer pedido relacionado a dados pessoais é o e-mail **bashln.unusable270@aleeas.com**. Escreva do endereço que você usa na conta, se tiver uma, e não anexe o arquivo de backup nem outros dados além do necessário. Pedidos que dependam de confirmação de identidade podem exigir contato adicional. O prazo de resposta é de até 15 dias para a declaração simplificada e até 30 dias para a declaração completa.
 
 ## O que fica no seu aparelho
 
@@ -62,7 +64,8 @@ Sem conta, o app não tem cadastro e não identifica você. Com conta:
 - O acesso aos dados na nuvem é restrito ao dono da conta por políticas de segurança no banco.
 - Sair da conta interrompe a sincronização e mantém a coleção local.
 
-Hoje não existe botão para excluir a conta dentro do app. Para excluir a conta e os dados na nuvem, abra uma issue e o pedido é atendido manualmente. A coleção local continua no aparelho até você desinstalar o app ou limpar os dados.
+<!-- revisão humana/jurídica pendente: confirmar a redação da exclusão e a lista de dados apagados. -->
+Você pode excluir a conta e os dados na nuvem em Perfil, na área da conta, digitando a palavra de confirmação. A exclusão apaga o e-mail, a senha, a sessão e a coleção sincronizada, e não pode ser desfeita. A coleção local continua no aparelho até você desinstalar o app ou limpar os dados.
 
 ## Compartilhamento
 
@@ -81,15 +84,15 @@ A Lei Geral de Proteção de Dados (Lei 13.709/2018) garante a você, entre outr
 - confirmação de tratamento e acesso aos dados;
 - correção de dados incompletos ou desatualizados;
 - portabilidade, atendida pela exportação em JSON;
-- eliminação dos dados tratados com consentimento;
+- eliminação dos dados tratados com consentimento, disponível no app para a conta e os dados na nuvem;
 - informação sobre compartilhamento;
 - revogação do consentimento, que no app corresponde a sair da conta e apagar os dados locais.
 
-Para exercer um direito, abra uma issue em https://github.com/bashln/tcg-colecao/issues. Pedidos que dependam de confirmação de identidade podem exigir contato adicional. Não há cobrança para atender um pedido.
+Para exercer um direito, escreva para **bashln.unusable270@aleeas.com**. Pedidos que dependam de confirmação de identidade podem exigir contato adicional. Não há cobrança para atender um pedido.
 
 ## Segurança
 
-Os pedidos de rede usam HTTPS. O token de sessão no Android é cifrado com uma chave do Android Keystore. O acesso aos dados sincronizados é restrito à conta dona por políticas de segurança no banco. Nenhum sistema é imune a falha. Se você encontrar uma falha de segurança, relate em uma issue sem incluir dados pessoais, ou peça um canal privado na issue.
+Os pedidos de rede usam HTTPS. O token de sessão no Android é cifrado com uma chave do Android Keystore. O acesso aos dados sincronizados é restrito à conta dona por políticas de segurança no banco. Nenhum sistema é imune a falha. Se você encontrar uma falha de segurança, relate pelo mesmo e-mail de privacidade, sem incluir dados de terceiros.
 
 ## Crianças e adolescentes
 

@@ -148,6 +148,16 @@ export class SupabaseWebAuth implements SupabaseHttp {
     }
   }
 
+  /**
+   * Erases the account and its cloud collection, then drops the local session. The server
+   * derives the owner from the bearer token, so no account id travels in the body. A
+   * failure leaves the stored session in place so the person can retry.
+   */
+  async deleteAccount(): Promise<void> {
+    await this.rpc('delete_my_account', {})
+    this.clearSession()
+  }
+
   async user(): Promise<{ id: string; email: string | null } | null> {
     try {
       const session = await this.freshSession()

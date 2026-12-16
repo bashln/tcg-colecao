@@ -297,6 +297,22 @@ class RoomCollectionBackupTest {
     }
 
     @Test
+    fun the_correct_password_on_an_encrypted_backup_previews_and_imports() = runBlocking {
+        val encrypted = BackupEncryption.encrypt(
+            validBackupJson.toByteArray(),
+            "senha-de-teste-123".toCharArray(),
+        )
+
+        val preview = backup.previewImport(encrypted, "senha-de-teste-123".toCharArray())
+        assertTrue(preview is ImportPreview.Ready)
+        val result = backup.confirmImport((preview as ImportPreview.Ready).ticket)
+
+        assertTrue(result is ImportResult.Success)
+        assertEquals(1, dao.listItems().size)
+        assertEquals("item-import-1", dao.listItems().first().id)
+    }
+
+    @Test
     fun the_wrong_password_on_an_encrypted_backup_is_invalid() = runBlocking {
         val encrypted = BackupEncryption.encrypt(
             validBackupJson.toByteArray(),

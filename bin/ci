@@ -1,0 +1,66 @@
+#!/bin/sh
+# ci roda localmente as mesmas verificações dos workflows ci.yml e android.yml.
+# Uso: bin/ci [all|android|web|supabase]
+set -eu
+
+repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$repo"
+
+target=${1:-all}
+case "$target" in
+  all|android|web|supabase) ;;
+  *) printf 'uso: bin/ci [all|android|web|supabase]\n' >&2; exit 64 ;;
+esac
+
+android() {
+  printf '==> Android: verificações de release e driver\n'
+  ./scripts/validate-release.test.sh
+  ./scripts/verify-release-signature.test.sh
+  ./scripts/verify-android.test.sh
+
+  printf '==> Android: testes JVM, androidTest e APK debug\n'
+  ./gradlew :core:test :app:testDebugUnitTest \
+    :app:compileDebugAndroidTestKotlin :app:assembleDebug \
+    --no-daemon --stacktrace
+
+  printf '==> Android: release sem keystore precisa falhar\n'
+  set +e
+  output=$(env -u TCG_KEYSTORE_PATH -u TCG_KEYSTORE_PASSWORD \
+    -u TCG_KEY_ALIAS -u TCG_KEY_PASSWORD -u TCG_ALLOW_DEBUG_SIGNING \
+    ./gradlew :app:assembleRelease --no-daemon 2>&1)
+  status=$?
+  set -e
+  if [ "$status" -eq 0 ]; then
+    printf 'ERRO: assembleRelease passou sem keystore e assinaria o APK com debug.\n' >&2
+    return 1
+  fi
+  if ! printf '%s\n' "$output" | grep -q "release-build: keystore de release ausente"; then
+    printf 'ERRO: assembleRelease falhou, mas não pela verificação de assinatura:\n' >&2
+    printf '%s\n' "$output" | tail -20 >&2
+    return 1
+  fi
+}
+
+web() {
+  printf '==> Web: unit tests + build\n'
+  (cd web && npm ci && npm run test:unit && npm run build)
+}
+
+supabase() {
+  printf '==> Supabase: jornada-prices + testes PostgreSQL\n'
+  node --test supabase/functions/jornada-prices/core.test.mjs
+  (cd supabase/tests && npm ci && npm test)
+}
+
+case "$target" in
+  all)
+    android
+    web
+    supabase
+    ;;
+  android) android ;;
+  web) web ;;
+  supabase) supabase ;;
+esac
+
+printf 'ci: ok (%s)\n' "$target"

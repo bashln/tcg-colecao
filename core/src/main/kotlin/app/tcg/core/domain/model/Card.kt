@@ -8,6 +8,7 @@ data class Card(
     val types: List<String>, val attacks: List<Attack>, val imageUrl: String?,
     val variants: Set<CardVariant>, val prices: List<CardPrice>,
     val setTotal: Int? = null,
+    val fallbackImageUrl: String? = null,
 )
 
 data class Attack(val name: String, val cost: List<String>, val damage: String?, val text: String?)

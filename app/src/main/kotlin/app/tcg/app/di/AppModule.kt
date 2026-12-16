@@ -38,6 +38,7 @@ import app.tcg.app.data.sync.SyncLinkRepository
 import app.tcg.app.data.sync.SyncLifecycle
 import app.tcg.app.data.sync.SyncTriggerSources
 import app.tcg.app.data.sync.SyncTriggerBinder
+import app.tcg.app.data.sync.collectionWriteItems
 import app.tcg.app.update.ApkDownloader
 import app.tcg.app.update.GitHubReleaseSource
 import app.tcg.app.update.InstalledAppInfo
@@ -90,7 +91,7 @@ object AppModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): TcgDatabase =
         Room.databaseBuilder(context, TcgDatabase::class.java, "tcg.db")
-            .addMigrations(TcgDatabase.MIGRATION_1_2, TcgDatabase.MIGRATION_2_3, TcgDatabase.MIGRATION_3_4, TcgDatabase.MIGRATION_4_5, TcgDatabase.MIGRATION_5_6, TcgDatabase.MIGRATION_6_7, TcgDatabase.MIGRATION_7_8, TcgDatabase.MIGRATION_8_9, TcgDatabase.MIGRATION_9_10, TcgDatabase.MIGRATION_10_11)
+            .addMigrations(TcgDatabase.MIGRATION_1_2, TcgDatabase.MIGRATION_2_3, TcgDatabase.MIGRATION_3_4, TcgDatabase.MIGRATION_4_5, TcgDatabase.MIGRATION_5_6, TcgDatabase.MIGRATION_6_7, TcgDatabase.MIGRATION_7_8, TcgDatabase.MIGRATION_8_9, TcgDatabase.MIGRATION_9_10, TcgDatabase.MIGRATION_10_11, TcgDatabase.MIGRATION_11_12)
             .addCallback(TcgDatabase.BACKUP_TRIGGERS)
             .build()
 
@@ -234,7 +235,7 @@ object AppModule {
         collectionRepository: app.tcg.core.data.repository.CollectionRepository,
         lifecycle: SyncLifecycle,
     ): SyncTriggerBinder = SyncTriggerBinder(
-        collectionWrites = collectionRepository.observe(),
+        collectionWrites = collectionWriteItems(collectionRepository.observe()),
         isForeground = SyncTriggerSources.foreground(),
         networkAvailable = SyncTriggerSources.networkAvailable(context),
         onLocalWrite = lifecycle::onLocalWrite,

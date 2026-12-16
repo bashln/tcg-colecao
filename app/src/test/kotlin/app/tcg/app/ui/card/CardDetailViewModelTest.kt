@@ -88,6 +88,17 @@ class CardDetailViewModelTest {
         assertEquals(Money(3.50, Currency.BRL), cardRepo.savedPrices.single().third)
     }
 
+    @Test
+    fun non_positive_ligapokemon_price_is_ignored() = runTest {
+        val cardRepo = RecordingCardRepository()
+        val vm = CardDetailViewModel(card = cardWithBothPrices(), collection = RecordingCollectionRepository(), cardRepository = cardRepo)
+
+        listOf(0.0, -1.0, Double.NaN).forEach { vm.updateLigaPokemonPrice(it) }
+
+        assertNull(vm.state.value.ligapokemon)
+        assertTrue(cardRepo.savedPrices.isEmpty())
+    }
+
     private class RecordingCardRepository : app.tcg.core.data.repository.CardRepository {
         val savedPrices = mutableListOf<Triple<String, PriceSource, Money>>()
 

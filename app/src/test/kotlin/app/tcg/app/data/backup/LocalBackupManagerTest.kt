@@ -9,6 +9,8 @@ import app.tcg.app.data.local.CollectionItemEntity
 import app.tcg.app.data.local.TcgDatabase
 import app.tcg.core.domain.model.CardVariant
 import app.tcg.core.domain.model.Condition
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -181,6 +183,36 @@ class LocalBackupManagerTest {
         val stateAfter = dao.getBackupState()!!
         assertEquals(-1L, stateAfter.savedRevision)
         assertEquals("Divergência de integridade (SHA-256)", stateAfter.failure)
+    }
+
+    @Test
+    fun encrypted_backup_writes_encrypted_json_and_marks_saved() = runBlocking {
+        val passphrase = "senha-de-teste-123"
+        val passphrases = object : BackupPassphraseStore {
+            override val enabled: Flow<Boolean> = flowOf(true)
+            override suspend fun read(): StoredBackupPassphrase =
+                StoredBackupPassphrase.Available(passphrase.toCharArray())
+            override suspend fun write(passphrase: CharArray?): Boolean = true
+        }
+        val encryptedManager = LocalBackupManager(dao, store, passphrases)
+        insertCardAndItem()
+        dao.setBackupFolder("content://tree/backup")
+        val stateBefore = dao.getBackupState()!!
+
+        val result = encryptedManager.runBackup()
+
+        assertTrue(result is BackupExecutionResult.Success)
+        assertEquals(3, store.documents.size)
+        assertTrue(store.documents.values.all { BackupEncryption.isEncrypted(it) })
+        val decrypted = BackupEncryption.decrypt(
+            store.documents.values.first(),
+            passphrase.toCharArray(),
+        )
+        assertEquals(1, WebBackupAdapter.parse(decrypted).entries.size)
+        assertTrue(String(decrypted).contains("\"format\":\"tcg-colecao-web-1\""))
+        val stateAfter = dao.getBackupState()!!
+        assertEquals(stateBefore.pendingRevision, stateAfter.savedRevision)
+        assertNull(stateAfter.failure)
     }
 
     @Test

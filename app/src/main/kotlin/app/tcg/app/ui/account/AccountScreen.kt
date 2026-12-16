@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -58,6 +60,7 @@ fun AccountScreen(
     onSyncNow: () -> Unit,
     onResolveConflict: (String, SyncConflictResolution) -> Unit = { _, _ -> },
     onSignOut: () -> Unit,
+    onDeleteAccount: () -> Unit,
     onDismissError: () -> Unit,
     onBack: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -71,6 +74,8 @@ fun AccountScreen(
             onSyncNow = onSyncNow,
             onResolveConflict = onResolveConflict,
             onSignOut = onSignOut,
+            onDeleteAccount = onDeleteAccount,
+            onDismissError = onDismissError,
             onBack = onBack,
             modifier = modifier,
         )
@@ -122,6 +127,14 @@ private fun SignedOutAccount(
             )
         }
 
+        state.notice?.let { message ->
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+
         state.error?.let { error ->
             ErrorText(text = state.errorMessage ?: stringResource(error.toReadableStringRes()), onDismiss = onDismissError)
         }
@@ -139,6 +152,11 @@ private fun SignedOutAccount(
             value = password,
             onValueChange = { password = it },
             label = { Text(stringResource(R.string.account_password)) },
+            supportingText = if (isSignUp) {
+                { Text(stringResource(R.string.account_password_minimum)) }
+            } else {
+                null
+            },
             singleLine = true,
             enabled = !state.submitting,
             visualTransformation = PasswordVisualTransformation(),
@@ -150,7 +168,8 @@ private fun SignedOutAccount(
             onClick = {
                 if (isSignUp) onSignUp(email.trim(), password) else onSignIn(email.trim(), password)
             },
-            enabled = !state.submitting && email.isNotBlank() && password.isNotBlank(),
+            enabled = !state.submitting && email.isNotBlank() &&
+                (if (isSignUp) password.length >= 8 else password.isNotBlank()),
             modifier = Modifier.fillMaxWidth(),
         ) {
             if (state.submitting) {
@@ -191,9 +210,15 @@ private fun SignedInAccount(
     onSyncNow: () -> Unit,
     onResolveConflict: (String, SyncConflictResolution) -> Unit,
     onSignOut: () -> Unit,
+    onDeleteAccount: () -> Unit,
+    onDismissError: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier,
 ) {
+    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+    var typedConfirmation by rememberSaveable { mutableStateOf("") }
+    val confirmWord = stringResource(R.string.account_delete_confirm_word)
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -211,7 +236,7 @@ private fun SignedInAccount(
         if (state.error != null || state.errorMessage != null) {
             ErrorText(
                 text = state.errorMessage ?: stringResource(state.error!!.toReadableStringRes()),
-                onDismiss = {},
+                onDismiss = onDismissError,
             )
         }
 
@@ -254,6 +279,66 @@ private fun SignedInAccount(
                 Text(stringResource(R.string.account_sign_out))
             }
         }
+
+        TextButton(
+            onClick = {
+                typedConfirmation = ""
+                showDeleteDialog = true
+            },
+            enabled = !state.deleting,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+            Text(
+                text = stringResource(R.string.account_delete),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!state.deleting) showDeleteDialog = false },
+            title = { Text(stringResource(R.string.account_delete_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.account_delete_body))
+                    Text(
+                        text = stringResource(R.string.account_delete_confirm_hint, confirmWord),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = typedConfirmation,
+                        onValueChange = { typedConfirmation = it },
+                        singleLine = true,
+                        enabled = !state.deleting,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("delete-confirmation"),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = onDeleteAccount,
+                    enabled = typedConfirmation.trim() == confirmWord && !state.deleting,
+                ) {
+                    if (state.deleting) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(
+                            text = stringResource(R.string.account_delete_confirm),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }, enabled = !state.deleting) {
+                    Text(stringResource(R.string.account_delete_cancel))
+                }
+            },
+        )
     }
 }
 

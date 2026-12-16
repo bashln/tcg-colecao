@@ -46,7 +46,7 @@ object LigaQuoteParser {
     // either a JSON number or a numeric string.
     private fun medium(bucket: JsonElement?): Double? {
         val quote = (bucket as? JsonObject)?.get("m") as? JsonPrimitive ?: return null
-        return quote.content.toDoubleOrNull()?.takeIf { it.isFinite() }
+        return quote.content.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }
     }
 
     private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.content

@@ -24,6 +24,7 @@ import app.tcg.core.domain.model.QuoteCoverage
 import app.tcg.core.domain.model.RecordedHoldingsEstimate
 import app.tcg.core.domain.valuation.Valuation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -83,11 +84,12 @@ class RoomCollectionRepository(
         }
 
     override fun observe(): Flow<List<CollectionEntry>> =
-        collectionDao.observeItemsWithCard().map { rows ->
+        combine(collectionDao.observeItemsWithCard(), cardDao.observeAllPrices()) { rows, prices ->
+            val byCard = prices.groupBy { it.cardId }
             rows.map { row ->
                 CollectionEntry(
                     row.item.toItem(),
-                    row.card.toCard(cardDao.pricesFor(row.card.id)),
+                    row.card.toCard(byCard[row.card.id].orEmpty()),
                 )
             }
         }

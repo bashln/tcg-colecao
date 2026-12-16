@@ -5,12 +5,12 @@ import type { CatalogResult, SetOption } from '../catalog/tcgdex.ts'
 import { isCollectionBackupSizeAllowed } from '../collection/backup.ts'
 import { addToCollection, completeSyncLink, currentSyncBinding, editCollectionItem, importCollectionBackup, listCollection, observeCollectionChanges, removeCollectionItem, setSyncBinding } from '../collection/store.ts'
 import {
-  CONDITIONS, CURRENCIES, VARIANTS, collectionEstimate, conditionLabels, draftFromItem, emptyDraft,
+  CONDITIONS, ESTIMATE_CURRENCIES, VARIANTS, collectionEstimate, conditionLabels, draftFromItem, emptyDraft,
   formatMoney, missingFromCompleteCatalog, parseItemDraft, quoteFor, variantLabels,
 } from '../domain/model.ts'
-import type { CardSummary, CardVariant, CollectionEntry, Condition, Currency, ItemDraft, SetCoverage } from '../domain/model.ts'
+import type { CardSummary, CardVariant, CollectionEntry, Condition, EstimateCurrency, ItemDraft, SetCoverage } from '../domain/model.ts'
 import { rankCandidates, recognizePhoto } from '../scan/recognition.ts'
-import { CardArtwork, Icon, ItemFields, QuantityControl } from '../ui/components.tsx'
+import { CardArtwork, Icon, ItemFields, QuantityControl, currencyLabels } from '../ui/components.tsx'
 import type { IconName } from '../ui/components.tsx'
 import { browserAuthStorage, SupabaseWebAuth, type AuthState } from '../account/auth.ts'
 import { LinkPanel } from '../account/LinkPanel.tsx'
@@ -84,7 +84,7 @@ export function App() {
   const [screen, setScreen] = useState<Screen>({ kind: 'collection' })
   const [collection, setCollection] = useState<LoadState<CollectionEntry[]>>({ kind: 'loading' })
   const [notice, setNotice] = useState('')
-  const [currency, setCurrency] = useState<Currency>('USD')
+  const [currency, setCurrency] = useState<EstimateCurrency>('USD')
   const [online, setOnline] = useState(() => navigator.onLine)
   const [authState, setAuthState] = useState<AuthState>({ kind: 'signed-out' })
   const authStateRef = useRef(authState)
@@ -338,6 +338,10 @@ export function App() {
             setNotice('Não foi possível ler este arquivo. Escolha uma cópia JSON válida e tente novamente.')
           }
         }} authState={authState} auth={supabaseAuth} onAuthState={setCurrentAuthState}
+          onAccountDeleted={async () => {
+            await setSyncBinding(null).catch(() => {})
+            await refreshBinding()
+          }}
           isIdentityCurrent={isIdentityCurrent} completeLink={completeLink} /> : null}
         {screen.kind === 'scan' ? <ScanScreen onBack={() => navigate({ kind: 'collection' })} onPhoto={(file) => { void handlePhoto(file) }} onCatalog={() => navigate({ kind: 'catalog', photoUrl: null })} /> : null}
         {screen.kind === 'catalog' ? <CatalogScreen photoUrl={screen.photoUrl} onBack={() => navigate({ kind: 'scan' })} onSelect={(card) => { void selectCatalogCard(card, [], screen.photoUrl) }} /> : null}
@@ -382,7 +386,7 @@ export function App() {
 }
 
 function CollectionScreen({ collection, currency, onCurrency, onRetry, onScan, onCatalog, onSelectMissing, onEdit, onQuickQuantity }: {
-  collection: LoadState<CollectionEntry[]>; currency: Currency; onCurrency: (currency: Currency) => void;
+  collection: LoadState<CollectionEntry[]>; currency: EstimateCurrency; onCurrency: (currency: EstimateCurrency) => void;
   onRetry: () => void; onScan: () => void; onCatalog: () => void; onSelectMissing: (card: CardSummary) => void; onEdit: (entry: CollectionEntry) => void;
   onQuickQuantity: (entry: CollectionEntry, quantity: number) => void;
 }) {
@@ -439,7 +443,7 @@ function CollectionScreen({ collection, currency, onCurrency, onRetry, onScan, o
       {collection.kind === 'error' ? <StatePanel title="Coleção indisponível" description={collection.message} action="Tentar novamente" onAction={onRetry} /> : null}
       {collection.kind === 'ready' && entries.length === 0 ? <EmptyCollection onScan={onScan} onCatalog={onCatalog} /> : null}
       {collection.kind === 'ready' && entries.length > 0 ? <>
-        <div className="collection-summary"><div className="summary-block"><Icon name="cards" size={28} /><div><span>Total de cartas</span><strong>{totalUnits}</strong><small>na sua coleção</small></div></div><div className="summary-block"><Icon name="tag" size={28} /><div><span>Valor estimado</span><strong>{estimate.amount === null ? 'Sem cotação' : formatMoney(estimate.amount, currency)}</strong><small>{estimate.pricedUnits} com preço · {estimate.missingUnits} sem preço</small></div><label className="summary-currency"><span className="sr-only">Moeda da estimativa</span><select value={currency} onChange={(event) => onCurrency(event.target.value as Currency)}>{CURRENCIES.map((option) => <option key={option}>{option}</option>)}</select></label></div></div>
+        <div className="collection-summary"><div className="summary-block"><Icon name="cards" size={28} /><div><span>Total de cartas</span><strong>{totalUnits}</strong><small>na sua coleção</small></div></div><div className="summary-block"><Icon name="tag" size={28} /><div><span>Valor estimado</span><strong>{estimate.amount === null ? 'Sem cotação' : formatMoney(estimate.amount, currency)}</strong><small>{estimate.pricedUnits} com preço · {estimate.missingUnits} sem preço</small></div><label className="summary-currency"><span className="sr-only">Moeda da estimativa</span><select value={currency} onChange={(event) => onCurrency(event.target.value as EstimateCurrency)}>{ESTIMATE_CURRENCIES.map((option) => <option key={option} value={option}>{currencyLabels[option]}</option>)}</select></label></div></div>
         {filtered.length === 0 ? <StatePanel title="Nenhuma posse com estes filtros" description="Ajuste a busca ou limpe os filtros." action="Limpar filtros" onAction={() => { setSearch(''); setSetId(''); setVariant(''); setCondition('') }} /> : <div className="collection-grid">{filtered.map((entry) => <OwnedCard key={entry.item.id} entry={entry} currency={currency} onEdit={() => onEdit(entry)} onQuantity={(quantity) => onQuickQuantity(entry, quantity)} />)}</div>}
       </> : null}
     </> : <>
@@ -453,7 +457,7 @@ function CollectionScreen({ collection, currency, onCurrency, onRetry, onScan, o
   </>
 }
 
-function OwnedCard({ entry, currency, onEdit, onQuantity }: { entry: CollectionEntry; currency: Currency; onEdit: () => void; onQuantity: (quantity: number) => void }) {
+function OwnedCard({ entry, currency, onEdit, onQuantity }: { entry: CollectionEntry; currency: EstimateCurrency; onEdit: () => void; onQuantity: (quantity: number) => void }) {
   const quote = quoteFor(entry.card, entry.item.variant, currency)
   return <article className="owned-card"><div className="owned-card-top"><CardArtwork card={entry.card} /><div className="owned-info"><h2>{entry.card.name}</h2><p>{entry.card.setName}</p><p>{entry.card.collectorNumber}{entry.card.setTotal === null ? '' : `/${entry.card.setTotal}`}</p><dl><div><dt>Variante</dt><dd>{variantLabels[entry.item.variant]}</dd></div><div><dt>Condição</dt><dd>{conditionLabels[entry.item.condition]}</dd></div></dl></div></div><div className="owned-card-bottom"><div><span>Quantidade</span><QuantityControl value={entry.item.quantity} onChange={onQuantity} /></div><div><span>Preço atual</span><strong>{quote === null ? 'Sem cotação' : formatMoney(quote.amount, quote.currency)}</strong><small>{quote === null ? 'Sem preço para esta variante' : `${quote.source === 'TCGPLAYER' ? 'TCGplayer' : 'Cardmarket'} · ${quote.updatedAt ?? 'data não informada'}`}</small></div></div><button type="button" className="secondary-button edit-button" onClick={onEdit}><Icon name="edit" size={18} />Editar carta</button></article>
 }
@@ -466,21 +470,30 @@ function StatePanel({ title, description, action, onAction }: { title: string; d
   return <div className="state-panel" role="status"><Icon name="cards" size={32} /><h2>{title}</h2>{description ? <p>{description}</p> : null}{action && onAction ? <button type="button" className="secondary-button" onClick={onAction}>{action}</button> : null}</div>
 }
 
-function HomeScreen({ entries, currency, onCurrency, onCollection, onScan }: { entries: CollectionEntry[]; currency: Currency; onCurrency: (currency: Currency) => void; onCollection: () => void; onScan: () => void }) {
+function HomeScreen({ entries, currency, onCurrency, onCollection, onScan }: { entries: CollectionEntry[]; currency: EstimateCurrency; onCurrency: (currency: EstimateCurrency) => void; onCollection: () => void; onScan: () => void }) {
   const estimate = collectionEstimate(entries, currency)
-  return <><h1>Início</h1><div className="home-panel"><p>Sua coleção neste navegador</p><strong>{entries.reduce((sum, entry) => sum + entry.item.quantity, 0)} cartas</strong><span>{estimate.amount === null ? 'Sem cotação de mercado' : `${formatMoney(estimate.amount, currency)} estimados`}</span><small>{estimate.pricedUnits} com preço · {estimate.missingUnits} sem preço</small><label className="summary-currency"><span className="sr-only">Moeda da estimativa</span><select value={currency} onChange={(event) => onCurrency(event.target.value as Currency)}>{CURRENCIES.map((option) => <option key={option}>{option}</option>)}</select></label></div><div className="home-actions"><button type="button" className="primary-button" onClick={onCollection}><Icon name="cards" />Ver coleção</button><button type="button" className="secondary-button" onClick={onScan}><Icon name="camera" />Escanear carta</button></div><p className="storage-footnote">Entre na conta e vincule a coleção para sincronizar entre seus aparelhos.</p></>
+  return <><h1>Início</h1><div className="home-panel"><p>Sua coleção neste navegador</p><strong>{entries.reduce((sum, entry) => sum + entry.item.quantity, 0)} cartas</strong><span>{estimate.amount === null ? 'Sem cotação de mercado' : `${formatMoney(estimate.amount, currency)} estimados`}</span><small>{estimate.pricedUnits} com preço · {estimate.missingUnits} sem preço</small><label className="summary-currency"><span className="sr-only">Moeda da estimativa</span><select value={currency} onChange={(event) => onCurrency(event.target.value as EstimateCurrency)}>{ESTIMATE_CURRENCIES.map((option) => <option key={option} value={option}>{currencyLabels[option]}</option>)}</select></label></div><div className="home-actions"><button type="button" className="primary-button" onClick={onCollection}><Icon name="cards" />Ver coleção</button><button type="button" className="secondary-button" onClick={onScan}><Icon name="camera" />Escanear carta</button></div><p className="storage-footnote">Entre na conta e vincule a coleção para sincronizar entre seus aparelhos.</p></>
 }
 
-function ProfileScreen({ entries, onRetry, onNotice, onImport, authState, auth, onAuthState, syncBinding, deviceId, onLinked, syncState, onSyncNow, onResolveConflict, isIdentityCurrent, completeLink }: {
+function ProfileScreen({ entries, onRetry, onNotice, onImport, authState, auth, onAuthState, onAccountDeleted, syncBinding, deviceId, onLinked, syncState, onSyncNow, onResolveConflict, isIdentityCurrent, completeLink }: {
   entries: CollectionEntry[]; onRetry: () => void; onNotice: (message: string) => void; onImport: (file: File) => void;
   authState: AuthState; auth: SupabaseWebAuth | null; onAuthState: (state: AuthState) => void;
+  onAccountDeleted: () => Promise<void>;
   syncBinding: SyncBinding | null; deviceId: string; onLinked: () => void;
   syncState: SyncRunnerState; onSyncNow: () => void;
   onResolveConflict: (conflictId: string, resolution: 'keep-local' | 'keep-cloud') => Promise<void>;
   isIdentityCurrent: (identity: string) => boolean; completeLink: (input: CompleteLinkInput) => Promise<boolean>;
 }) {
   const exportCopy = () => {
-    const blob = new Blob([JSON.stringify({ format: 'tcg-colecao-web-1', exportedAt: new Date().toISOString(), entries }, null, 2)], { type: 'application/json' })
+    const exportedEntries = entries.map(({ item, card }) => ({
+      item,
+      card: {
+        id: card.id, name: card.name, setId: card.setId, setName: card.setName,
+        collectorNumber: card.collectorNumber, imageUrl: card.imageUrl, variants: card.variants,
+        prices: card.prices, setTotal: card.setTotal,
+      },
+    }))
+    const blob = new Blob([JSON.stringify({ format: 'tcg-colecao-web-1', exportedAt: new Date().toISOString(), entries: exportedEntries }, null, 2)], { type: 'application/json' })
     if (!isCollectionBackupSizeAllowed(blob.size)) {
       onNotice('A cópia ultrapassa 50 MB e não pode ser restaurada neste navegador. Reduza a coleção antes de exportar.')
       return
@@ -495,21 +508,41 @@ function ProfileScreen({ entries, onRetry, onNotice, onImport, authState, auth, 
   return <><h1>Perfil</h1><div className="profile-panel"><h2>Conta e sincronização</h2>{auth === null
     ? <p>Login e sincronização não estão configurados neste ambiente. Sua coleção continua apenas neste navegador.</p>
     : <>
-      <WebAccountPanel auth={auth} state={authState} onState={onAuthState} onNotice={onNotice} linked={authState.kind === 'signed-in' && syncBinding !== null && syncBinding.identity === authState.session.userId} />
+      <WebAccountPanel auth={auth} state={authState} onState={onAuthState} onNotice={onNotice} onDeleted={onAccountDeleted} linked={authState.kind === 'signed-in' && syncBinding !== null && syncBinding.identity === authState.session.userId} />
       {authState.kind === 'signed-in'
         ? <LinkPanel key={authState.session.userId} auth={auth} identity={authState.session.userId} deviceId={deviceId} entries={entries} binding={syncBinding} onLinked={onLinked} isIdentityCurrent={() => isIdentityCurrent(authState.session.userId)} completeLink={completeLink} syncState={syncState} onSyncNow={onSyncNow} onResolveConflict={onResolveConflict} />
         : null}
     </>}</div><div className="profile-panel"><h2>Coleção local</h2><p>Suas cartas ficam neste navegador. O navegador pode apagar dados locais; guarde uma cópia da sua coleção.</p><button type="button" className="primary-button" onClick={exportCopy} disabled={entries.length === 0}>Baixar cópia da coleção</button><label className="secondary-button import-backup" htmlFor="collection-backup">Restaurar ou combinar cópia</label><input id="collection-backup" className="sr-only" type="file" accept="application/json,.json" aria-label="Importar cópia da coleção" onChange={(event) => { const file = event.target.files?.[0]; if (file) onImport(file); event.target.value = '' }} /><p className="storage-footnote">Cópias de até 50 MB. Cartas repetidas são combinadas por variante e condição. Conflitos interrompem a importação sem alterar a coleção.</p><button type="button" className="text-button" onClick={onRetry}>Atualizar coleção</button></div></>
 }
 
-function WebAccountPanel({ auth, state, onState, onNotice, linked }: {
-  auth: SupabaseWebAuth; state: AuthState; onState: (state: AuthState) => void; onNotice: (message: string) => void; linked: boolean;
+function WebAccountPanel({ auth, state, onState, onNotice, onDeleted, linked }: {
+  auth: SupabaseWebAuth; state: AuthState; onState: (state: AuthState) => void; onNotice: (message: string) => void;
+  onDeleted: () => Promise<void>; linked: boolean;
 }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmWord, setConfirmWord] = useState('')
+  const [deleteError, setDeleteError] = useState('')
+  const deleteAccount = async () => {
+    setBusy(true)
+    setDeleteError('')
+    try {
+      await auth.deleteAccount()
+      await onDeleted()
+      onState({ kind: 'signed-out' })
+      setConfirmDelete(false)
+      setConfirmWord('')
+      onNotice('Conta e dados na nuvem excluídos. Suas cartas continuam neste navegador.')
+    } catch (cause) {
+      setDeleteError(cause instanceof Error ? cause.message : 'Não foi possível excluir a conta.')
+    } finally {
+      setBusy(false)
+    }
+  }
   const submit = async () => {
     setBusy(true)
     setError('')
@@ -534,7 +567,16 @@ function WebAccountPanel({ auth, state, onState, onNotice, linked }: {
   if (state.kind === 'signed-in') return <><p>Conectado como <strong>{state.session.email}</strong>.</p>{linked ? null : <p className="storage-footnote">A coleção ainda não foi vinculada. Entrar não envia suas cartas.</p>}<button type="button" className="secondary-button" disabled={busy} onClick={() => {
     setBusy(true)
     void auth.signOut().finally(() => { onState({ kind: 'signed-out' }); setBusy(false); onNotice('Sessão encerrada. Sua coleção local foi preservada.') })
-  }}>{busy ? 'Saindo...' : 'Sair da conta'}</button></>
+  }}>{busy ? 'Saindo...' : 'Sair da conta'}</button>
+    {confirmDelete
+      ? <div className="delete-account" role="group" aria-label="Confirmar exclusão da conta">
+        <p>A conta, o e-mail e a coleção sincronizada serão apagados permanentemente. As cartas neste navegador continuam aqui. Não há como desfazer.</p>
+        <label>Digite EXCLUIR para confirmar.<input autoComplete="off" value={confirmWord} disabled={busy} onChange={(event) => setConfirmWord(event.target.value)} /></label>
+        {deleteError !== '' ? <p className="form-error" role="alert">{deleteError}</p> : null}
+        <button type="button" className="danger-button" disabled={busy || confirmWord.trim() !== 'EXCLUIR'} onClick={() => { void deleteAccount() }}>{busy ? 'Excluindo...' : 'Excluir definitivamente'}</button>
+        <button type="button" className="text-button" disabled={busy} onClick={() => { setConfirmDelete(false); setConfirmWord(''); setDeleteError('') }}>Cancelar</button>
+      </div>
+      : <button type="button" className="text-button" disabled={busy} onClick={() => { setConfirmWord(''); setDeleteError(''); setConfirmDelete(true) }}>Excluir conta e dados na nuvem</button>}</>
   if (state.kind === 'awaiting-verification') return <><p>Enviamos uma mensagem de confirmação para <strong>{state.email}</strong>. Confirme o endereço e depois entre.</p><button type="button" className="text-button" onClick={() => onState({ kind: 'signed-out' })}>Voltar para entrar</button></>
   return <><p>Entre ou crie uma conta. Isso não envia nem combina sua coleção local.</p><form className="account-form" onSubmit={(event) => { event.preventDefault(); void submit() }}>
     <label>E-mail<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
@@ -584,7 +626,7 @@ function ConfirmScreen({ card, alternatives, photoUrl, onBack, onAlternative, on
   return <><SubpageHeader title="Confirme a carta" onBack={onBack} /><p className="subpage-intro">Verifique se a carta identificada está correta antes de adicionar à sua coleção.</p>{photoUrl !== null ? <div className="photo-context"><img src={photoUrl} alt="Foto capturada, mantida neste navegador" /><span><strong>Foto capturada</strong><br />Use a imagem para conferir o resultado abaixo.</span></div> : null}<section className="confirmation-card"><span className="eyebrow">Candidato selecionado</span><CardIdentity card={card} /><ItemFields draft={draft} onChange={setDraft} disabled={saving} /></section>{alternatives.filter((candidate) => candidate.id !== card.id).slice(0, 3).map((candidate) => <button key={candidate.id} type="button" className="alternative-card" onClick={() => onAlternative(candidate)}><CardArtwork card={candidate} /><span><strong>{candidate.name}</strong><small>{candidate.setName} · {candidate.collectorNumber}</small></span></button>)}{error !== '' ? <p className="form-error" role="alert">{error}</p> : null}<div className="form-actions"><button type="button" className="primary-button" disabled={saving} onClick={() => { void submit() }}>{saving ? 'Adicionando...' : 'Adicionar à coleção'}</button><button type="button" className="secondary-button" disabled={saving} onClick={onManual}>Buscar manualmente</button></div></>
 }
 
-function EditScreen({ entry, currency, onBack, onSave, onRemove }: { entry: CollectionEntry; currency: Currency; onBack: () => void; onSave: (draft: Extract<ReturnType<typeof parseItemDraft>, { kind: 'valid' }>) => Promise<boolean>; onRemove: () => Promise<boolean> }) {
+function EditScreen({ entry, currency, onBack, onSave, onRemove }: { entry: CollectionEntry; currency: EstimateCurrency; onBack: () => void; onSave: (draft: Extract<ReturnType<typeof parseItemDraft>, { kind: 'valid' }>) => Promise<boolean>; onRemove: () => Promise<boolean> }) {
   const [draft, setDraft] = useState<ItemDraft>(() => draftFromItem(entry.item))
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)

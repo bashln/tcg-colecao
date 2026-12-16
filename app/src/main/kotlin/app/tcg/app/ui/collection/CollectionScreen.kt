@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tcg.app.R
+import app.tcg.app.ui.components.CardImage
 import app.tcg.app.ui.components.CollectionItemCard
 import app.tcg.app.ui.components.EmptyState
 import app.tcg.app.ui.components.LoadingState
@@ -83,7 +84,6 @@ import app.tcg.core.domain.model.CardVariant
 import app.tcg.core.domain.model.CollectionEntry
 import app.tcg.core.domain.model.Condition
 import app.tcg.core.domain.model.PriceSource
-import coil.compose.AsyncImage
 
 @Composable
 fun CollectionScreen(
@@ -774,8 +774,8 @@ private fun CatalogCardTile(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            AsyncImage(
-                model = row.card.imageUrl,
+            CardImage(
+                card = row.card,
                 contentDescription = stringResource(R.string.cd_card_image),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxWidth().padding(8.dp).aspectRatio(5f / 7f),
