@@ -1,0 +1,4 @@
+#!/bin/sh
+# check — gate local chamado pelo repo-check no pre-push.
+# Roda o mesmo contrato do workflow ci.yml; aceita os mesmos alvos de bin/ci.
+exec "$(dirname -- "$0")/ci" "$@"
