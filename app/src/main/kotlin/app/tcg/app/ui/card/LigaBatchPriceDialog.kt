@@ -1,6 +1,7 @@
 package app.tcg.app.ui.card
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebResourceError
@@ -63,6 +64,7 @@ import app.tcg.core.data.ligapokemon.LigaBatchTarget
 import app.tcg.core.data.ligapokemon.LigaPokemonUrl
 import app.tcg.core.data.ligapokemon.LigaQuote
 import app.tcg.core.data.ligapokemon.LigaQuoteParser
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -75,7 +77,42 @@ private val BATCH_MAX_DIALOG_WIDTH = 560.dp
 private const val BETWEEN_CARDS_DELAY_MS = 350L
 
 private enum class BatchPhase { Loading, Verifying, Done }
-private enum class CardAbortReason { TransportError, Skipped }
+internal enum class CardAbortReason { TransportError, Skipped }
+internal enum class QuoteSaveOutcome { Updated, MissingQuote, Failed }
+
+internal data class ActiveCardNavigation(
+    val generation: Int,
+    val expectedUrl: String,
+    val started: Boolean = false,
+)
+
+internal data class CardAbortSignal(
+    val generation: Int,
+    val reason: CardAbortReason,
+)
+
+internal fun shouldAbortForMainFrameError(
+    active: ActiveCardNavigation?,
+    failedUrl: String?,
+    abortedUrls: Set<String>,
+): Boolean {
+    if (active == null) return false
+    if (failedUrl == active.expectedUrl) return true
+    if (failedUrl != null && failedUrl in abortedUrls) return false
+    return active.started
+}
+
+internal suspend fun persistLigaBatchQuote(
+    target: LigaBatchTarget,
+    quote: LigaQuote,
+    onQuoteFound: suspend (LigaBatchTarget, LigaQuote) -> Boolean,
+): QuoteSaveOutcome = try {
+    if (onQuoteFound(target, quote)) QuoteSaveOutcome.Updated else QuoteSaveOutcome.MissingQuote
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    QuoteSaveOutcome.Failed
+}
 
 /**
  * Updates LigaPokémon prices for a collection using a single shared WebView so Cloudflare
@@ -91,11 +128,13 @@ fun LigaBatchPriceDialog(
 ) {
     val context = LocalContext.current
     val alive = remember { WebViewAliveFlag(true) }
-    val abortChannel = remember { Channel<CardAbortReason>(Channel.CONFLATED) }
+    val abortChannel = remember { Channel<CardAbortSignal>(Channel.BUFFERED) }
     val probeScript = remember { buildProbeScript(LIGA_QUOTE_EXPRESSION) }
     val currentOnQuoteFound by rememberUpdatedState(onQuoteFound)
     val currentOnComplete by rememberUpdatedState(onComplete)
 
+    var activeNavigation by remember { mutableStateOf<ActiveCardNavigation?>(null) }
+    val abortedUrls = remember { mutableSetOf<String>() }
     var currentIndex by remember { mutableIntStateOf(0) }
     var phase by remember { mutableStateOf(BatchPhase.Loading) }
     var expanded by remember { mutableStateOf(false) }
@@ -119,13 +158,30 @@ fun LigaBatchPriceDialog(
                     request: WebResourceRequest,
                 ): Boolean = request.isForMainFrame && request.url?.scheme != "https"
 
+                override fun onPageStarted(
+                    view: WebView,
+                    url: String?,
+                    favicon: Bitmap?,
+                ) {
+                    val active = activeNavigation ?: return
+                    if (url == active.expectedUrl) {
+                        activeNavigation = active.copy(started = true)
+                    }
+                }
+
                 override fun onReceivedError(
                     view: WebView,
                     request: WebResourceRequest,
                     error: WebResourceError,
                 ) {
-                    if (alive.value && request.isForMainFrame && phase != BatchPhase.Done) {
-                        abortChannel.trySend(CardAbortReason.TransportError)
+                    val active = activeNavigation ?: return
+                    if (
+                        alive.value &&
+                        request.isForMainFrame &&
+                        phase != BatchPhase.Done &&
+                        shouldAbortForMainFrameError(active, request.url?.toString(), abortedUrls)
+                    ) {
+                        abortChannel.trySend(CardAbortSignal(active.generation, CardAbortReason.TransportError))
                     }
                 }
             }
@@ -135,6 +191,7 @@ fun LigaBatchPriceDialog(
     DisposableEffect(webView) {
         onDispose {
             alive.value = false
+            activeNavigation = null
             abortChannel.close()
             webView.stopLoading()
             webView.onPause()
@@ -150,14 +207,20 @@ fun LigaBatchPriceDialog(
         }
         for ((index, target) in targets.withIndex()) {
             if (!alive.value) break
+            val generation = index + 1
+            val url = LigaPokemonUrl.buildUrl(target.card)
             currentIndex = index
             phase = BatchPhase.Loading
             while (abortChannel.tryReceive().isSuccess) {
                 // Drain any stale signal from the previous card before starting the next navigation.
             }
 
+            activeNavigation = null
+            webView.stopLoading()
             markWebViewStale(webView, alive)
-            webView.loadUrl(LigaPokemonUrl.buildUrl(target.card))
+            abortedUrls.remove(url)
+            activeNavigation = ActiveCardNavigation(generation = generation, expectedUrl = url)
+            webView.loadUrl(url)
 
             var settledWithoutPayload = false
             var abortReason: CardAbortReason? = null
@@ -184,25 +247,38 @@ fun LigaBatchPriceDialog(
                         probe
                     }
                 }
-                select<LigaQuote?> {
-                    discovery.onAwait { it }
-                    abortChannel.onReceive { reason ->
-                        abortReason = reason
-                        discovery.cancel()
-                        null
+                var result: LigaQuote? = null
+                var done = false
+                while (!done) {
+                    select<Unit> {
+                        discovery.onAwait { found ->
+                            result = found
+                            done = true
+                        }
+                        abortChannel.onReceive { signal ->
+                            if (signal.generation == generation) {
+                                abortReason = signal.reason
+                                discovery.cancel()
+                                done = true
+                            }
+                        }
                     }
                 }
+                result
+            }
+
+            activeNavigation = null
+            if (quote == null) {
+                abortedUrls += url
             }
 
             when {
                 quote != null -> {
                     CookieManager.getInstance().flush()
-                    val coveredOwned = runCatching { currentOnQuoteFound(target, quote) }
-                        .getOrDefault(false)
-                    if (coveredOwned) {
-                        updatedCount += 1
-                    } else {
-                        missingCount += 1
+                    when (persistLigaBatchQuote(target, quote, currentOnQuoteFound)) {
+                        QuoteSaveOutcome.Updated -> updatedCount += 1
+                        QuoteSaveOutcome.MissingQuote -> missingCount += 1
+                        QuoteSaveOutcome.Failed -> failedCount += 1
                     }
                 }
                 abortReason == CardAbortReason.Skipped -> missingCount += 1
@@ -215,6 +291,7 @@ fun LigaBatchPriceDialog(
                 delay(BETWEEN_CARDS_DELAY_MS)
             }
         }
+        activeNavigation = null
         webView.stopLoading()
         webView.onPause()
         phase = BatchPhase.Done
@@ -339,7 +416,11 @@ fun LigaBatchPriceDialog(
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(onClick = { abortChannel.trySend(CardAbortReason.Skipped) }) {
+                                TextButton(onClick = {
+                                    activeNavigation?.let { active ->
+                                        abortChannel.trySend(CardAbortSignal(active.generation, CardAbortReason.Skipped))
+                                    }
+                                }) {
                                     Text(stringResource(R.string.liga_batch_skip))
                                 }
                                 TextButton(onClick = { finish(cancelled = true) }) {

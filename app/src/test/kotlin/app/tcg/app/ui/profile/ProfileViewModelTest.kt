@@ -29,10 +29,12 @@ import app.tcg.core.domain.model.Condition
 import app.tcg.core.domain.model.Currency
 import app.tcg.core.domain.model.Money
 import app.tcg.core.domain.model.PriceSource
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -244,5 +246,76 @@ class ProfileViewModelTest {
             "Atualização interrompida: 12 de 25 cartas atualizadas.",
             formatLigaBatchSummary(LigaBatchSummary(total = 25, updated = 12, missingQuote = 1, failed = 0, cancelled = true)),
         )
+    }
+
+    @Test
+    fun refresh_prices_with_liga_does_not_open_dialog_without_card_repository() = runTest {
+        val sharedPrefs = ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("profile_vm_no_card_repo", Context.MODE_PRIVATE)
+        val prefs = AppPreferences(sharedPrefs).apply {
+            setPriceSource(PriceSource.LIGAPOKEMON)
+        }
+        val viewModel = ProfileViewModel(
+            repository = FakeCollectionRepository(listOf(testEntry(testCard("a")))),
+            preferences = prefs,
+            cardRepository = null,
+        )
+        advanceUntilIdle()
+
+        viewModel.refreshPrices()
+        advanceUntilIdle()
+
+        assertNull(viewModel.state.value.ligaBatchTargets)
+        assertEquals(false, viewModel.state.value.refreshingPrices)
+    }
+
+    @Test
+    fun refresh_prices_with_liga_prevents_double_tap_and_resets_on_list_error() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var listCalls = 0
+        var shouldFail = false
+        val baseRepo = FakeCollectionRepository(listOf(testEntry(testCard("a"))))
+        val gatedRepo = object : app.tcg.core.data.repository.CollectionRepository by baseRepo {
+            override suspend fun list(): List<app.tcg.core.domain.model.CollectionEntry> {
+                listCalls += 1
+                gate.await()
+                if (shouldFail) throw IllegalStateException("disk error")
+                return baseRepo.list()
+            }
+        }
+        val fakeCardRepo = object : CardRepository {
+            override suspend fun searchByName(name: String): List<Card> = emptyList()
+            override suspend fun searchByNumber(setId: String?, collectorNumber: String): List<Card> = emptyList()
+            override suspend fun searchByNumbers(collectorNumbers: Set<String>): List<Card> = emptyList()
+            override suspend fun getCard(id: String): Card? = null
+            override suspend fun getSetCatalog(setId: String): SetCatalogResult = SetCatalogResult.Unavailable
+            override suspend fun refreshPrices(cardIds: List<String>): PriceRefreshReport = error("unused")
+            override suspend fun saveCardPrice(cardId: String, source: PriceSource, variant: CardVariant, marketPrice: Double) {}
+        }
+        val sharedPrefs = ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("profile_vm_double_tap", Context.MODE_PRIVATE)
+        val prefs = AppPreferences(sharedPrefs).apply {
+            setPriceSource(PriceSource.LIGAPOKEMON)
+        }
+        val viewModel = ProfileViewModel(
+            repository = gatedRepo,
+            preferences = prefs,
+            cardRepository = fakeCardRepo,
+        )
+        advanceUntilIdle()
+
+        viewModel.refreshPrices()
+        viewModel.refreshPrices()
+        runCurrent()
+        assertTrue(viewModel.state.value.refreshingPrices)
+
+        shouldFail = true
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, listCalls)
+        assertEquals(false, viewModel.state.value.refreshingPrices)
+        assertNull(viewModel.state.value.ligaBatchTargets)
+        assertEquals("Não foi possível carregar sua coleção agora.", viewModel.state.value.refreshPricesMessage)
     }
 }

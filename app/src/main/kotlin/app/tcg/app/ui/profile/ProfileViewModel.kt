@@ -62,15 +62,17 @@ class ProfileViewModel(
     fun refreshPrices() {
         if (refreshStatus.value.refreshing || ligaBatchTargets.value != null) return
         if (selectedPriceSource.value == PriceSource.LIGAPOKEMON) {
+            if (cardRepository == null) return
             startLigaBatchRefresh()
             return
         }
         val refresher = priceRefresher ?: return
+        refreshStatus.value = RefreshStatus(refreshing = true)
         viewModelScope.launch {
-            refreshStatus.value = RefreshStatus(refreshing = true)
             val report = try {
                 refresher.refresh()
             } catch (e: CancellationException) {
+                refreshStatus.value = RefreshStatus(refreshing = false)
                 throw e
             } catch (_: Exception) {
                 null
@@ -88,8 +90,20 @@ class ProfileViewModel(
     }
 
     private fun startLigaBatchRefresh() {
+        refreshStatus.value = RefreshStatus(refreshing = true)
         viewModelScope.launch {
-            val targets = LigaBatchPlanner.plan(repository.list())
+            val targets = try {
+                LigaBatchPlanner.plan(repository.list())
+            } catch (e: CancellationException) {
+                refreshStatus.value = RefreshStatus(refreshing = false)
+                throw e
+            } catch (_: Exception) {
+                refreshStatus.value = RefreshStatus(
+                    refreshing = false,
+                    message = "Não foi possível carregar sua coleção agora.",
+                )
+                return@launch
+            }
             if (targets.isEmpty()) {
                 refreshStatus.value = RefreshStatus(
                     refreshing = false,
@@ -97,7 +111,6 @@ class ProfileViewModel(
                 )
                 return@launch
             }
-            refreshStatus.value = RefreshStatus(refreshing = true)
             ligaBatchTargets.value = targets
         }
     }
