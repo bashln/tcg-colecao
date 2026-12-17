@@ -21,7 +21,7 @@ import app.tcg.core.data.ligapokemon.LigaQuoteParser
 import app.tcg.core.domain.model.Card
 import app.tcg.core.domain.model.CardVariant
 
-private const val QUOTE_EXPRESSION =
+internal const val LIGA_QUOTE_EXPRESSION =
     "(typeof cards_editions !== 'undefined' && cards_editions) ? JSON.stringify(cards_editions) : ''"
 
 @Composable
@@ -37,7 +37,7 @@ fun LigaPriceDialog(
     WebDiscoveryDialog<LigaQuote>(
         title = stringResource(R.string.detail_liga_web_title),
         url = url,
-        probeExpression = QUOTE_EXPRESSION,
+        probeExpression = LIGA_QUOTE_EXPRESSION,
         parsePayload = { LigaQuoteParser.parse(it, card.collectorNumber) },
         loadingText = stringResource(R.string.detail_liga_web_loading),
         verifyingText = stringResource(R.string.detail_liga_web_verifying),

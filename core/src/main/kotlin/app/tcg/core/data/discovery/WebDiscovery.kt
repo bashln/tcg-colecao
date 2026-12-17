@@ -15,6 +15,10 @@ object WebDiscoveryBudget {
     const val RETRY_DELAY_MS = 1_500L
     const val VERIFYING_AFTER_MS = 20_000L
 
+    /** Faster polling and grace window for batch runs where cookies are already cleared. */
+    const val BATCH_RETRY_DELAY_MS = 600L
+    const val BATCH_SETTLED_TIMEOUT_MS = 4_000L
+
     /** A single probe is a WebView JS round trip; a dead renderer must not stall the wait. */
     const val READ_TIMEOUT_MS = 2_000L
 }
@@ -23,6 +27,7 @@ enum class WebDiscoveryPhase { LOADING, VERIFYING, TIMED_OUT }
 
 sealed interface WebDiscoveryProbe<out T : Any> {
     data object Pending : WebDiscoveryProbe<Nothing>
+    data object PageSettled : WebDiscoveryProbe<Nothing>
     data object ChallengeDetected : WebDiscoveryProbe<Nothing>
     data class Ready<T : Any>(val value: T) : WebDiscoveryProbe<T>
 }
@@ -66,31 +71,51 @@ suspend fun <T : Any> awaitWebDiscovery(
     retryDelayMs: Long = WebDiscoveryBudget.RETRY_DELAY_MS,
     verifyingAfterMs: Long = WebDiscoveryBudget.VERIFYING_AFTER_MS,
     readTimeoutMs: Long = WebDiscoveryBudget.READ_TIMEOUT_MS,
+    settledTimeoutMs: Long? = null,
     onPhase: (WebDiscoveryPhase) -> Unit = {},
     probe: suspend () -> WebDiscoveryProbe<T>,
 ): T? {
     require(timeoutMs > 0 && retryDelayMs > 0 && readTimeoutMs > 0) {
         "awaitWebDiscovery needs positive budgets to terminate"
     }
+    if (settledTimeoutMs != null) {
+        require(settledTimeoutMs > 0) {
+            "settledTimeoutMs must be positive when provided"
+        }
+    }
     var phase = WebDiscoveryPhase.LOADING
     onPhase(phase)
 
+    var settledWithoutPayload = false
     val value = withTimeoutOrNull(timeoutMs) {
         var waited = 0L
+        var settledWaited = 0L
         while (true) {
             val result = withTimeoutOrNull(readTimeoutMs) { probe() } ?: WebDiscoveryProbe.Pending
             when (result) {
                 is WebDiscoveryProbe.Ready -> return@withTimeoutOrNull result.value
                 WebDiscoveryProbe.ChallengeDetected -> {
+                    settledWaited = 0L
                     if (phase != WebDiscoveryPhase.VERIFYING) {
                         phase = WebDiscoveryPhase.VERIFYING
                         onPhase(phase)
                     }
                 }
-                WebDiscoveryProbe.Pending -> Unit
+                WebDiscoveryProbe.PageSettled -> {
+                    if (settledTimeoutMs != null && settledWaited >= settledTimeoutMs) {
+                        settledWithoutPayload = true
+                        return@withTimeoutOrNull null
+                    }
+                }
+                WebDiscoveryProbe.Pending -> {
+                    settledWaited = 0L
+                }
             }
             delay(retryDelayMs)
             waited += retryDelayMs
+            if (result == WebDiscoveryProbe.PageSettled && settledTimeoutMs != null) {
+                settledWaited += retryDelayMs
+            }
             if (phase != WebDiscoveryPhase.VERIFYING && waited >= verifyingAfterMs) {
                 phase = WebDiscoveryPhase.VERIFYING
                 onPhase(phase)
@@ -100,7 +125,7 @@ suspend fun <T : Any> awaitWebDiscovery(
         null
     }
 
-    if (value == null) {
+    if (value == null && !settledWithoutPayload) {
         onPhase(WebDiscoveryPhase.TIMED_OUT)
     }
     return value

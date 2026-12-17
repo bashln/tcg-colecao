@@ -73,7 +73,10 @@ private sealed interface DiscoveryState<out T : Any> {
     data object Failed : DiscoveryState<Nothing>
 }
 
-private class AliveFlag(var value: Boolean = true)
+internal class WebViewAliveFlag(var value: Boolean = true)
+
+internal const val STALE_PAGE_SCRIPT =
+    "window.__tcgStale = true; try { delete window.cards_editions; } catch (e) { window.cards_editions = undefined; } 'ok';"
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -95,7 +98,7 @@ fun <T : Any> WebDiscoveryDialog(
     var expanded by remember(url) { mutableStateOf(false) }
     var state by remember(url, attempt) { mutableStateOf<DiscoveryState<T>>(DiscoveryState.Loading) }
     var transportFailed by remember(url, attempt) { mutableStateOf(false) }
-    val alive = remember(url, attempt) { AliveFlag(true) }
+    val alive = remember(url, attempt) { WebViewAliveFlag(true) }
     val currentParsePayload by rememberUpdatedState(parsePayload)
     val currentProbeScript by rememberUpdatedState(remember(probeExpression) { buildProbeScript(probeExpression) })
 
@@ -286,6 +289,9 @@ fun <T : Any> WebDiscoveryDialog(
 internal fun buildProbeScript(probeExpression: String): String =
     """
     (function() {
+      if (window.__tcgStale === true) {
+        return { payload: '', title: '', body: '', widget: false, readyState: 'loading', href: '', stale: true };
+      }
       var p = '';
       try {
         var raw = ($probeExpression);
@@ -297,7 +303,10 @@ internal fun buildProbeScript(probeExpression: String): String =
         payload: p,
         title: document.title || '',
         body: (document.body && document.body.innerText) ? document.body.innerText.slice(0, 600) : '',
-        widget: Boolean(document.querySelector('iframe[src*="challenges.cloudflare.com"], .cf-turnstile, #challenge-running, #cf-challenge-running'))
+        widget: Boolean(document.querySelector('iframe[src*="challenges.cloudflare.com"], .cf-turnstile, #challenge-running, #cf-challenge-running')),
+        readyState: document.readyState || '',
+        href: (window.location && window.location.href) ? String(window.location.href) : '',
+        stale: false
       };
     })()
     """.trimIndent()
@@ -310,6 +319,10 @@ internal fun <T : Any> parseProbeSnapshot(
     val obj = runCatching { Json.parseToJsonElement(raw) }.getOrNull() as? JsonObject
         ?: return WebDiscoveryProbe.Pending
 
+    if ((obj["stale"] as? JsonPrimitive)?.booleanOrNull == true) {
+        return WebDiscoveryProbe.Pending
+    }
+
     val payload = (obj["payload"] as? JsonPrimitive)?.contentOrNull.orEmpty()
     if (payload.isNotBlank()) {
         runCatching { parsePayload(payload) }.getOrNull()?.let { return WebDiscoveryProbe.Ready(it) }
@@ -318,17 +331,40 @@ internal fun <T : Any> parseProbeSnapshot(
     val title = (obj["title"] as? JsonPrimitive)?.contentOrNull
     val body = (obj["body"] as? JsonPrimitive)?.contentOrNull
     val widget = (obj["widget"] as? JsonPrimitive)?.booleanOrNull == true
-    return if (AntiBotDetector.isChallenge(title, body, widget)) {
-        WebDiscoveryProbe.ChallengeDetected
+    if (AntiBotDetector.isChallenge(title, body, widget)) {
+        return WebDiscoveryProbe.ChallengeDetected
+    }
+
+    val readyState = (obj["readyState"] as? JsonPrimitive)?.contentOrNull
+    val href = (obj["href"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+    return if (readyState == "complete" && !body.isNullOrBlank() && href.startsWith("https://")) {
+        WebDiscoveryProbe.PageSettled
     } else {
         WebDiscoveryProbe.Pending
     }
 }
 
-private suspend fun <T : Any> probeWebView(
+internal suspend fun markWebViewStale(
+    webView: WebView,
+    alive: WebViewAliveFlag,
+) = suspendCancellableCoroutine<Unit> { continuation ->
+    if (!alive.value) {
+        if (continuation.isActive) continuation.resume(Unit)
+        return@suspendCancellableCoroutine
+    }
+    try {
+        webView.evaluateJavascript(STALE_PAGE_SCRIPT) {
+            if (continuation.isActive) continuation.resume(Unit)
+        }
+    } catch (_: IllegalStateException) {
+        if (continuation.isActive) continuation.resume(Unit)
+    }
+}
+
+internal suspend fun <T : Any> probeWebView(
     webView: WebView,
     probeScript: String,
-    alive: AliveFlag,
+    alive: WebViewAliveFlag,
     parsePayload: (String) -> T?,
 ): WebDiscoveryProbe<T> = suspendCancellableCoroutine { continuation ->
     if (!alive.value) {

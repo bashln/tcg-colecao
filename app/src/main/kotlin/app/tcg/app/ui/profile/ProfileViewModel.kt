@@ -10,6 +10,11 @@ import app.tcg.app.data.backup.ImportResult
 import app.tcg.app.data.backup.ImportTicket
 import app.tcg.app.data.preferences.AppPreferences
 import app.tcg.app.data.prices.PriceRefresher
+import app.tcg.core.data.ligapokemon.LigaBatchPlanner
+import app.tcg.core.data.ligapokemon.LigaBatchSummary
+import app.tcg.core.data.ligapokemon.LigaBatchTarget
+import app.tcg.core.data.ligapokemon.LigaQuote
+import app.tcg.core.data.repository.CardRepository
 import app.tcg.core.data.repository.CollectionRepository
 import app.tcg.core.domain.model.PriceSource
 import app.tcg.core.domain.stats.CollectionStats
@@ -34,6 +39,7 @@ data class ProfileUiState(
     val priceSource: PriceSource = PriceSource.TCGPLAYER,
     val refreshingPrices: Boolean = false,
     val refreshPricesMessage: String? = null,
+    val ligaBatchTargets: List<LigaBatchTarget>? = null,
 )
 
 class ProfileViewModel(
@@ -41,20 +47,31 @@ class ProfileViewModel(
     private val backup: CollectionBackup? = null,
     private val preferences: AppPreferences? = null,
     private val priceRefresher: PriceRefresher? = null,
+    private val cardRepository: CardRepository? = null,
 ) : ViewModel() {
 
     private data class RefreshStatus(val refreshing: Boolean = false, val message: String? = null)
     private val refreshStatus = MutableStateFlow(RefreshStatus())
+    private val ligaBatchTargets = MutableStateFlow<List<LigaBatchTarget>?>(null)
 
-    /** Fetches the catalog and Jornada prices on demand, so a card never waits for the daily worker. */
+    /**
+     * Updates prices for the active source. LigaPokémon runs through an interactive shared-WebView
+     * batch flow so the user only clears Cloudflare once; other sources refresh via API.
+     */
     fun refreshPrices() {
+        if (refreshStatus.value.refreshing || ligaBatchTargets.value != null) return
+        if (selectedPriceSource.value == PriceSource.LIGAPOKEMON) {
+            if (cardRepository == null) return
+            startLigaBatchRefresh()
+            return
+        }
         val refresher = priceRefresher ?: return
-        if (refreshStatus.value.refreshing) return
+        refreshStatus.value = RefreshStatus(refreshing = true)
         viewModelScope.launch {
-            refreshStatus.value = RefreshStatus(refreshing = true)
             val report = try {
                 refresher.refresh()
             } catch (e: CancellationException) {
+                refreshStatus.value = RefreshStatus(refreshing = false)
                 throw e
             } catch (_: Exception) {
                 null
@@ -70,11 +87,57 @@ class ProfileViewModel(
         }
     }
 
+    private fun startLigaBatchRefresh() {
+        refreshStatus.value = RefreshStatus(refreshing = true)
+        viewModelScope.launch {
+            val targets = try {
+                LigaBatchPlanner.plan(repository.list())
+            } catch (e: CancellationException) {
+                refreshStatus.value = RefreshStatus(refreshing = false)
+                throw e
+            } catch (_: Exception) {
+                refreshStatus.value = RefreshStatus(
+                    refreshing = false,
+                    message = "Não foi possível carregar sua coleção agora.",
+                )
+                return@launch
+            }
+            if (targets.isEmpty()) {
+                refreshStatus.value = RefreshStatus(
+                    refreshing = false,
+                    message = "Sua coleção está vazia.",
+                )
+                return@launch
+            }
+            ligaBatchTargets.value = targets
+        }
+    }
+
+    suspend fun saveLigaBatchQuote(target: LigaBatchTarget, quote: LigaQuote): Boolean {
+        val cards = cardRepository ?: return false
+        val toSave = LigaBatchPlanner.pricesToSave(target, quote)
+        for ((variant, amount) in toSave) {
+            cards.saveCardPrice(target.card.id, PriceSource.LIGAPOKEMON, variant, amount)
+        }
+        return LigaBatchPlanner.coversOwnedVariant(target, toSave)
+    }
+
+    fun finishLigaBatchRefresh(summary: LigaBatchSummary) {
+        ligaBatchTargets.value = null
+        refreshStatus.value = RefreshStatus(
+            refreshing = false,
+            message = formatLigaBatchSummary(summary),
+        )
+    }
+
     val selectedPriceSource: StateFlow<PriceSource> =
         preferences?.priceSource ?: MutableStateFlow(PriceSource.TCGPLAYER)
 
     fun onPriceSourceSelected(source: PriceSource) {
         preferences?.setPriceSource(source)
+        if (!refreshStatus.value.refreshing) {
+            refreshStatus.value = RefreshStatus()
+        }
     }
 
     private val activePreview = MutableStateFlow<ImportTicket?>(null)
@@ -113,11 +176,13 @@ class ProfileViewModel(
         stateWithImportPassword,
         backup?.encryptionEnabled ?: flowOf(false),
         refreshStatus,
-    ) { state, encrypted, refresh ->
+        ligaBatchTargets,
+    ) { state, encrypted, refresh, batchTargets ->
         state.copy(
             encryptionEnabled = encrypted,
             refreshingPrices = refresh.refreshing,
             refreshPricesMessage = refresh.message,
+            ligaBatchTargets = batchTargets,
         )
     }
         .stateIn(viewModelScope, SharingStarted.Eagerly, ProfileUiState())
@@ -218,4 +283,16 @@ class ProfileViewModel(
         previewError.value = null
         importMessage.value = null
     }
+}
+
+internal fun formatLigaBatchSummary(summary: LigaBatchSummary): String {
+    if (summary.cancelled) {
+        return "Atualização interrompida: ${summary.updated} de ${summary.total} cartas atualizadas."
+    }
+    val base = "LigaPokémon: ${summary.updated} de ${summary.total} cartas atualizadas"
+    val details = buildList {
+        if (summary.missingQuote > 0) add("${summary.missingQuote} sem cotação")
+        if (summary.failed > 0) add("${summary.failed} com falha")
+    }
+    return if (details.isEmpty()) "$base." else "$base (${details.joinToString(", ")})."
 }

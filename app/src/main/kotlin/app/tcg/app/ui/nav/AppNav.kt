@@ -258,6 +258,7 @@ fun AppNav(
                             collectionBackup,
                             appPreferences,
                             PriceRefresher(collectionRepository, cardRepository),
+                            cardRepository,
                         )
                     } },
                 )
