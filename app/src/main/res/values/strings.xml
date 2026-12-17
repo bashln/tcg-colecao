@@ -279,6 +279,7 @@
     <string name="account_intro">A conta é opcional. Sua coleção fica salva neste aparelho e funciona offline. Entre ou crie uma conta para poder sincronizar depois.</string>
     <string name="account_email">E-mail</string>
     <string name="account_password">Senha</string>
+    <string name="account_password_minimum">Mínimo de 8 caracteres.</string>
     <string name="account_sign_in">Entrar</string>
     <string name="account_sign_up">Criar conta</string>
     <string name="account_switch_to_sign_up">Novo por aqui? Criar conta</string>
@@ -288,6 +289,13 @@
     <string name="account_activate_sync">Ativar sincronização</string>
     <string name="account_linked">Sincronização ativada. Sua coleção é salva na conta e neste aparelho.</string>
     <string name="account_sign_out">Sair da conta</string>
+    <string name="account_delete">Excluir conta e dados na nuvem</string>
+    <string name="account_delete_title">Excluir conta e dados da nuvem?</string>
+    <string name="account_delete_body">A conta, o e-mail e a coleção sincronizada serão apagados permanentemente. As cartas salvas neste aparelho continuam aqui. Não há como desfazer.</string>
+    <string name="account_delete_confirm_hint">Digite %1$s para confirmar.</string>
+    <string name="account_delete_confirm_word">EXCLUIR</string>
+    <string name="account_delete_confirm">Excluir definitivamente</string>
+    <string name="account_delete_cancel">Cancelar</string>
     <string name="account_link_preview_title">Sincronizar com sua conta?</string>
     <string name="account_link_preview_intro">Nada foi enviado até agora. Confira o que acontece ao confirmar:</string>
     <string name="account_link_blocked_body">Resolva as linhas acima antes de vincular. Nada foi enviado e sua coleção local não mudou.</string>
@@ -384,7 +392,7 @@
     <string name="profile_backup_disable_title">Desativar criptografia?</string>
     <string name="profile_backup_disable_help">As próximas cópias serão gravadas sem senha. As cópias criptografadas que já existem continuarão exigindo a senha anterior.</string>
     <string name="profile_backup_password_title">Proteger cópias com senha</string>
-    <string name="profile_backup_password_help">A senha protege os arquivos exportados e é guardada cifrada neste aparelho para as próximas cópias automáticas. Guarde-a em outro lugar: não é possível recuperá-la. Alterar a senha protege as novas cópias; as antigas continuam usando a senha anterior. Cópias criptografadas precisam ser abertas neste app e não podem ser importadas diretamente pela aplicação web.</string>
+    <string name="profile_backup_password_help">A senha protege os arquivos exportados e é guardada cifrada neste aparelho para as próximas cópias automáticas. Guarde-a em outro lugar: não é possível recuperá-la. Alterar a senha protege as novas cópias; as antigas continuam usando a senha anterior. Cópias criptografadas precisam ser abertas neste app e não podem ser importadas diretamente pela aplicação web. A senha deve ter de 12 a 256 caracteres.</string>
     <string name="profile_backup_password">Senha</string>
     <string name="profile_backup_password_confirm">Confirmar senha</string>
     <string name="profile_backup_password_mismatch">As senhas não coincidem.</string>

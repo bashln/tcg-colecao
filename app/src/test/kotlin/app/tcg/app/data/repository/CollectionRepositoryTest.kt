@@ -7,18 +7,27 @@ import app.tcg.app.data.local.TcgDatabase
 import app.tcg.app.data.local.CollectionItemEntity
 import app.tcg.app.data.local.CardPriceObservationEntity
 import app.tcg.app.data.local.SyncBindingEntity
+import app.tcg.core.data.tcgdex.TcgdexCardSource
 import app.tcg.core.domain.model.Card
 import app.tcg.core.domain.model.CardPrice
 import app.tcg.core.domain.model.CardVariant
 import app.tcg.core.domain.model.Condition
+import app.tcg.core.domain.model.CollectionEntry
 import app.tcg.core.domain.model.CollectionItemChanges
 import app.tcg.core.domain.model.CollectionUpdate
 import app.tcg.core.domain.model.Currency
 import app.tcg.core.domain.model.Money
 import app.tcg.core.domain.model.PriceSource
+import app.tcg.core.domain.model.SetCatalog
 import app.tcg.core.domain.valuation.Valuation
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import java.time.LocalDate
 import java.util.UUID
 import org.junit.After
@@ -412,6 +421,49 @@ class CollectionRepositoryTest {
 
         assertNull(result.item.pricePaid)
         assertNull(repo.getById(original.id)?.item?.pricePaid)
+    }
+
+    @Test
+    fun observe_emits_when_a_liga_price_is_saved_for_a_collected_card() = runBlocking {
+        val item = repo.add(sampleCard(), CardVariant.NORMAL, Condition.NEAR_MINT, 1, null)
+        val cardRepository = RoomCardRepository(db.cardDao(), emptyTcgdexSource())
+        val emissions = Channel<List<CollectionEntry>>(Channel.UNLIMITED)
+        val collector = launch(Dispatchers.Default) {
+            repo.observe().collect { emissions.send(it) }
+        }
+        try {
+            val before = withTimeout(5000) { emissions.receive() }.single()
+            assertEquals(item.cardId, before.item.cardId)
+            assertNull(Valuation.itemValue(before.card, CardVariant.NORMAL, PriceSource.LIGAPOKEMON))
+
+            cardRepository.saveCardPrice(
+                cardId = item.cardId,
+                source = PriceSource.LIGAPOKEMON,
+                variant = CardVariant.NORMAL,
+                marketPrice = 0.58,
+            )
+
+            val updated = withTimeout(5000) {
+                var entry = emissions.receive().single()
+                while (Valuation.itemValue(entry.card, CardVariant.NORMAL, PriceSource.LIGAPOKEMON) != Money(0.58, Currency.BRL)) {
+                    entry = emissions.receive().single()
+                }
+                entry
+            }
+            assertEquals(
+                Money(0.58, Currency.BRL),
+                Valuation.itemValue(updated.card, CardVariant.NORMAL, PriceSource.LIGAPOKEMON),
+            )
+        } finally {
+            collector.cancelAndJoin()
+        }
+    }
+
+    private fun emptyTcgdexSource() = object : TcgdexCardSource {
+        override suspend fun searchByName(name: String, language: String): List<Card> = emptyList()
+        override suspend fun searchByNumber(setId: String?, collectorNumber: String, language: String): List<Card> = emptyList()
+        override suspend fun getCard(id: String, language: String): Card? = null
+        override suspend fun getSetCatalog(setId: String, language: String): SetCatalog = error("unused")
     }
 
     @Test

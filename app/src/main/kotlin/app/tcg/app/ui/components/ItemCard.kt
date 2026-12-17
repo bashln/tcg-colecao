@@ -26,7 +26,6 @@ import app.tcg.app.R
 import app.tcg.core.domain.model.CollectionEntry
 import app.tcg.core.domain.model.PriceSource
 import app.tcg.core.domain.valuation.Valuation
-import coil.compose.AsyncImage
 
 @Composable
 fun CollectionItemCard(
@@ -52,8 +51,8 @@ fun CollectionItemCard(
                 .padding(10.dp),
             contentAlignment = Alignment.Center,
         ) {
-            AsyncImage(
-                model = card.imageUrl,
+            CardImage(
+                card = card,
                 contentDescription = stringResource(R.string.cd_card_image),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxWidth().aspectRatio(5f / 7f).clip(RoundedCornerShape(10.dp)),

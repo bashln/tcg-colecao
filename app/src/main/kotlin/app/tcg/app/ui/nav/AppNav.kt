@@ -3,6 +3,7 @@ package app.tcg.app.ui.nav
 import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -207,7 +208,7 @@ fun AppNav(
         NavHost(
             navController = navController,
             startDestination = Routes.HOME,
-            modifier = Modifier.padding(padding),
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             composable(Routes.HOME) {
                 val viewModel: HomeViewModel = viewModel(
@@ -304,6 +305,7 @@ fun AppNav(
                     onSyncNow = viewModel::syncNow,
                     onResolveConflict = viewModel::resolveConflict,
                     onSignOut = viewModel::signOut,
+                    onDeleteAccount = viewModel::deleteAccount,
                     onDismissError = viewModel::dismissError,
                     onBack = { navController.popBackStack() },
                 )

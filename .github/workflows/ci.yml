@@ -2,14 +2,16 @@ name: ci
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Cancel superseded runs on the same ref so pushes stay fast and cheap.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -20,30 +22,82 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Testes dos guards de release
+        run: |
+          ./scripts/validate-release.test.sh
+          ./scripts/verify-release-signature.test.sh
+
+      - name: Testes do driver de verificação Android
+        run: ./scripts/verify-android.test.sh
+
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Install Android SDK components
+      - name: Instalar plataforma e build-tools do Android
         run: |
           sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n1)"
           if [ -z "$sdkmanager" ]; then
-            echo "::error::sdkmanager not found in Android SDK."
+            echo "::error::sdkmanager nao encontrado no Android SDK."
             exit 1
           fi
           yes | "$sdkmanager" "platforms;android-35" "build-tools;35.0.0" >/dev/null
 
-      - name: Run domain and unit tests
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Somente testes de unidade no JVM. Nenhum teste conectado roda aqui: preserva o
+      # aparelho de teste ligado via ADB e nunca desinstala dados locais.
+      # Compilar os testes instrumentados mantem o codigo de androidTest quebrando
+      # visivel no PR, mesmo sem aparelho conectado.
+      - name: Testes de dominio e unidade Android
         run: ./gradlew :core:test :app:testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Compilar testes instrumentados
+        run: ./gradlew :app:compileDebugAndroidTestKotlin --no-daemon --stacktrace
+
+      - name: Compilar APK de debug
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      # O APK de release não pode sair assinado com a chave de debug: ele nunca receberia
+      # atualização da release real. A falha é barata porque acontece na configuração.
+      - name: Release sem keystore precisa falhar
+        run: |
+          set +e
+          output="$(./gradlew :app:assembleRelease --no-daemon 2>&1)"
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "::error::assembleRelease passou sem keystore e assinaria o APK com debug."
+            exit 1
+          fi
+          if ! grep -q "release-build: keystore de release ausente" <<<"$output"; then
+            echo "::error::assembleRelease falhou, mas não pelo guard de assinatura."
+            echo "$output" | tail -20
+            exit 1
+          fi
+
+      - name: Publicar APK debug para teste manual
+        uses: actions/upload-artifact@v4
+        with:
+          name: tcg-colecao-debug-${{ github.sha }}
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publicar relatorios de teste
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-reports
+          path: |
+            **/build/test-results/**/*.xml
+            **/build/reports/tests/**
+          if-no-files-found: ignore
+          retention-days: 7
 
   web:
-    name: Web (unit tests + production build)
+    name: Web (unit + browser tests + production build)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -58,15 +112,67 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Install dependencies
+      - name: Install web dependencies
         run: npm ci
 
-      - name: Run unit tests
+      - name: Run domain tests
         run: npm run test:unit
 
-      - name: Build production app
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser tests
+        run: npm run test:e2e
+
+      - name: Build production web app
         run: npm run build
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tcg-colecao-web
+          path: web/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # O navegador alvo do usuario sem iPhone. Roda separado do job de Chromium para
+  # que uma falha de Safari nao esconda o resultado do Chromium.
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Instalar web dependencies
+        run: npm ci
+
+      - name: Instalar WebKit para os testes de navegador
+        run: npx playwright install --with-deps webkit
+
+      - name: Rodar testes de navegador no WebKit
+        run: npx playwright test --project=webkit
+
+      - name: Guardar relatorio do WebKit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-report
+          path: web/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # O harness sobe um PostgreSQL efemero com as migracoes aplicadas verbatim e
+  # exercita as fronteiras de RLS e RPC. Sem este job, o schema remoto pode divergir
+  # do codigo sem ninguem notar.
   supabase:
     name: Supabase (PostgreSQL harness)
     runs-on: ubuntu-latest
@@ -83,12 +189,12 @@ jobs:
           cache: npm
           cache-dependency-path: supabase/tests/package-lock.json
 
-      - name: Install dependencies
+      - name: Instalar dependencias do harness
         run: npm ci
 
-      - name: Run Jornada price function tests
+      - name: Rodar testes da funcao Jornada
         working-directory: .
         run: node --test supabase/functions/jornada-prices/core.test.mjs
 
-      - name: Run PostgreSQL harness
+      - name: Rodar harness de PostgreSQL
         run: npm test

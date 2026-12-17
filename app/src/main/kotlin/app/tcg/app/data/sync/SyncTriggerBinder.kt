@@ -1,12 +1,19 @@
 package app.tcg.app.data.sync
 
+import app.tcg.core.domain.model.CollectionEntry
+import app.tcg.core.domain.model.CollectionItem
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+
+/** Only item changes are writes; a price refresh that re-emits entries must not trigger sync. */
+fun collectionWriteItems(entries: Flow<List<CollectionEntry>>): Flow<List<CollectionItem>> =
+    entries.map { rows -> rows.map { it.item } }.distinctUntilChanged()
 
 /**
  * Translates real app events into sync triggers. It owns no sync policy — it only maps a

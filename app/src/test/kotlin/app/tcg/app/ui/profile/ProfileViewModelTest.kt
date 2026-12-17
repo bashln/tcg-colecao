@@ -12,6 +12,7 @@ import app.tcg.app.data.backup.ImportSummary
 import app.tcg.app.data.backup.ImportTicket
 import app.tcg.app.data.backup.ValidatedWebBackup
 import app.tcg.app.data.preferences.AppPreferences
+import app.tcg.app.data.prices.PriceRefresher
 import app.tcg.app.testutil.FakeCollectionRepository
 import app.tcg.app.testutil.MainDispatcherRule
 import app.tcg.app.testutil.testCard
@@ -156,6 +157,34 @@ class ProfileViewModelTest {
         assertNull(viewModel.state.value.activePreview)
         assertNotNull(viewModel.state.value.importMessage)
         assertTrue(viewModel.state.value.importMessage!!.contains("2 adicionadas, 1 combinadas"))
+    }
+
+    @Test
+    fun refresh_prices_then_collection_mutation_updates_stats() = runTest {
+        val entry = testEntry(testCard("a", prices = listOf(testPrice(3.0))))
+        val collection = FakeCollectionRepository(listOf(entry))
+        val cards = object : CardRepository {
+            override suspend fun searchByName(name: String): List<Card> = emptyList()
+            override suspend fun searchByNumber(setId: String?, collectorNumber: String): List<Card> = emptyList()
+            override suspend fun getCard(id: String): Card? = null
+            override suspend fun getSetCatalog(setId: String): SetCatalogResult = SetCatalogResult.Unavailable
+            override suspend fun refreshPrices(cardIds: List<String>): PriceRefreshReport =
+                PriceRefreshReport(requested = cardIds.size, refreshed = cardIds.size, unavailable = 0)
+        }
+        val viewModel = ProfileViewModel(collection, priceRefresher = PriceRefresher(collection, cards))
+        advanceUntilIdle()
+        assertEquals(Money(3.0, Currency.USD), viewModel.state.value.stats.totalValue)
+
+        viewModel.refreshPrices()
+        advanceUntilIdle()
+        assertNotNull(viewModel.state.value.refreshPricesMessage)
+
+        collection.entries.value = listOf(
+            testEntry(testCard("a", prices = listOf(testPrice(3.0))), qty = 2),
+        )
+        advanceUntilIdle()
+
+        assertEquals(Money(6.0, Currency.USD), viewModel.state.value.stats.totalValue)
     }
 
     @Test

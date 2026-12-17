@@ -8,6 +8,8 @@ import app.tcg.app.data.sync.SyncConflictResolution
 import app.tcg.app.data.sync.SyncItem
 import app.tcg.app.data.sync.SyncOperation
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.performClick
@@ -33,6 +35,8 @@ class AccountScreenTest {
         onRequestLink: () -> Unit = {},
         onSyncNow: () -> Unit = {},
         onResolveConflict: (String, SyncConflictResolution) -> Unit = { _, _ -> },
+        onDeleteAccount: () -> Unit = {},
+        onDismissError: () -> Unit = {},
     ) {
         compose.setContent {
             AccountScreen(
@@ -43,7 +47,7 @@ class AccountScreenTest {
                 onCancelLink = onCancelLink,
                 onSyncNow = onSyncNow,
                 onResolveConflict = onResolveConflict,
-                onSignOut = {}, onDismissError = {},
+                onSignOut = {}, onDeleteAccount = onDeleteAccount, onDismissError = onDismissError,
             )
         }
     }
@@ -73,6 +77,27 @@ class AccountScreenTest {
         screen(AccountUiState(signedIn = false))
         compose.onNodeWithText("Entrar").assertExists()
         compose.onNodeWithText("E-mail").assertExists()
+    }
+
+    @Test
+    fun sign_up_shows_the_password_minimum() {
+        screen(AccountUiState(signedIn = false))
+        compose.onNodeWithText("Novo por aqui? Criar conta").performClick()
+        compose.onNodeWithText("Mínimo de 8 caracteres.").assertExists()
+    }
+
+    @Test
+    fun signed_in_error_can_be_dismissed() {
+        var dismissed = 0
+        screen(
+            state = AccountUiState(
+                signedIn = true, email = "a@example.com",
+                linkState = LinkState.LocalOnly, error = AccountError.NETWORK,
+            ),
+            onDismissError = { dismissed += 1 },
+        )
+        compose.onNodeWithText("Fechar").performClick()
+        compose.runOnIdle { assertEquals(1, dismissed) }
     }
 
     @Test
@@ -256,6 +281,24 @@ class AccountScreenTest {
         )
         compose.onNodeWithText("Sem conexão", substring = true).assertExists()
         compose.onNodeWithText("Nada foi perdido", substring = true).assertExists()
+    }
+
+    @Test
+    fun deletion_requires_typing_the_confirmation_word() {
+        var deleted = 0
+        screen(
+            state = AccountUiState(signedIn = true, email = "a@example.com", linkState = LinkState.Linked("user-a")),
+            onDeleteAccount = { deleted += 1 },
+        )
+
+        compose.onNodeWithText("Excluir conta e dados na nuvem").performClick()
+        compose.onNodeWithText("Excluir definitivamente").assertIsNotEnabled()
+        compose.onNodeWithText("Excluir definitivamente").performClick()
+        compose.runOnIdle { assertEquals("nothing is deleted before the typed confirmation", 0, deleted) }
+
+        compose.onNodeWithTag("delete-confirmation").performTextInput("EXCLUIR")
+        compose.onNodeWithText("Excluir definitivamente").performClick()
+        compose.runOnIdle { assertEquals(1, deleted) }
     }
 
     @Test

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,12 +54,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tcg.app.R
+import app.tcg.app.ui.components.CardImage
 import app.tcg.app.ui.components.EmptyState
 import app.tcg.app.ui.components.LoadingState
 import app.tcg.app.ui.components.joinNonBlank
 import app.tcg.core.domain.model.Card
 import app.tcg.core.domain.model.CardListDetail
-import coil.compose.AsyncImage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -206,8 +208,8 @@ private fun CardListRow(card: Card, onOpen: () -> Unit, onRemove: () -> Unit) {
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model = card.imageUrl,
+        CardImage(
+            card = card,
             contentDescription = stringResource(R.string.cd_card_image),
             contentScale = ContentScale.Fit,
             modifier = Modifier.size(48.dp).clip(MaterialTheme.shapes.small),
@@ -246,7 +248,7 @@ private fun AddByNumberDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(16.dp),
+                modifier = Modifier.fillMaxSize().navigationBarsPadding().imePadding().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -333,8 +335,8 @@ private fun AddByNumberDialog(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        AsyncImage(
-                                            model = card.imageUrl,
+                                        CardImage(
+                                            card = card,
                                             contentDescription = null,
                                             contentScale = ContentScale.Fit,
                                             modifier = Modifier.size(40.dp),

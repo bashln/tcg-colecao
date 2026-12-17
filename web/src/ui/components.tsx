@@ -1,6 +1,10 @@
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { CONDITIONS, CURRENCIES, VARIANTS, conditionLabels, variantLabels } from '../domain/model.ts'
 import type { CardSummary, CardVariant, Condition, Currency, ItemDraft } from '../domain/model.ts'
+import { cardArtworkSources, cardArtworkUrl, initialArtworkAttempt, nextArtworkAttempt, type CardArtworkAttempt } from './card-artwork.ts'
+
+export const currencyLabels: Record<Currency, string> = { USD: 'US$', EUR: '€', BRL: 'R$' }
 
 export type IconName = 'home' | 'cards' | 'camera' | 'profile' | 'search' | 'chevron' | 'back' | 'plus' | 'minus' | 'edit' | 'trash' | 'image' | 'scan' | 'tag' | 'close' | 'check' | 'retry'
 
@@ -29,10 +33,15 @@ export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
 }
 
 export function CardArtwork({ card, className = '' }: { card: CardSummary; className?: string }) {
-  return <div className={`card-artwork ${className}`}>
-    {card.imageUrl === null
+  const sources = cardArtworkSources(card)
+  const [attempt, setAttempt] = useState<CardArtworkAttempt>(() => initialArtworkAttempt(sources))
+  useEffect(() => { setAttempt(initialArtworkAttempt(sources)) }, [card.id, sources.primary, sources.fallback])
+  const url = cardArtworkUrl(sources, attempt)
+  const failed = attempt === 'failed'
+  return <div className={`card-artwork ${failed ? 'image-failed' : ''} ${className}`}>
+    {url === null
       ? <div className="artwork-unavailable"><Icon name="cards" size={32} /><span>Imagem indisponível</span></div>
-      : <img src={card.imageUrl} alt={`Carta ${card.name}`} loading="lazy" onError={(event) => { event.currentTarget.style.visibility = 'hidden'; event.currentTarget.parentElement?.classList.add('image-failed') }} />}
+      : <img src={url} alt={`Carta ${card.name}`} loading="lazy" onError={() => setAttempt(nextArtworkAttempt(sources, attempt))} />}
   </div>
 }
 
@@ -50,6 +59,6 @@ export function ItemFields({ draft, onChange, disabled = false }: { draft: ItemD
     <label className="field-row"><span>Quantidade</span><QuantityControl value={quantity} disabled={disabled} onChange={(next) => onChange({ ...draft, quantity: String(next) })} /></label>
     <label className="field-row"><span>Variante</span><span className="select-wrap"><select value={draft.variant} disabled={disabled} onChange={(event) => onChange({ ...draft, variant: event.target.value as CardVariant })}>{VARIANTS.map((variant) => <option key={variant} value={variant}>{variantLabels[variant]}</option>)}</select><Icon name="chevron" size={18} /></span></label>
     <label className="field-row"><span>Condição</span><span className="select-wrap"><select value={draft.condition} disabled={disabled} onChange={(event) => onChange({ ...draft, condition: event.target.value as Condition })}>{CONDITIONS.map((condition) => <option key={condition} value={condition}>{conditionLabels[condition]}</option>)}</select><Icon name="chevron" size={18} /></span></label>
-    <div className="field-row"><label htmlFor="paid-amount">Preço pago <small>(opcional)</small></label><div className="paid-control"><label className="sr-only" htmlFor="paid-currency">Moeda do preço pago</label><select id="paid-currency" value={draft.paidCurrency} disabled={disabled} onChange={(event) => onChange({ ...draft, paidCurrency: event.target.value as Currency })}>{CURRENCIES.map((currency) => <option key={currency} value={currency}>{currency}</option>)}</select><input id="paid-amount" type="text" inputMode="decimal" autoComplete="off" placeholder="0,00" value={draft.paidAmount} disabled={disabled} onChange={(event) => onChange({ ...draft, paidAmount: event.target.value })} /></div></div>
+    <div className="field-row"><label htmlFor="paid-amount">Preço pago <small>(opcional)</small></label><div className="paid-control"><label className="sr-only" htmlFor="paid-currency">Moeda do preço pago</label><select id="paid-currency" value={draft.paidCurrency} disabled={disabled} onChange={(event) => onChange({ ...draft, paidCurrency: event.target.value as Currency })}>{CURRENCIES.map((currency) => <option key={currency} value={currency}>{currencyLabels[currency]}</option>)}</select><input id="paid-amount" type="text" inputMode="decimal" autoComplete="off" placeholder="0,00" value={draft.paidAmount} disabled={disabled} onChange={(event) => onChange({ ...draft, paidAmount: event.target.value })} /></div></div>
   </div>
 }

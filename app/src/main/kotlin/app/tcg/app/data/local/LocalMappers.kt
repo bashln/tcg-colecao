@@ -76,6 +76,7 @@ fun Card.toEntity() = CardEntity(
     attacks = attacks,
     variants = variants,
     setTotal = setTotal,
+    fallbackImageUrl = fallbackImageUrl,
 )
 
 fun CardEntity.toCard(prices: List<CardPriceEntity>): Card = Card(
@@ -92,6 +93,7 @@ fun CardEntity.toCard(prices: List<CardPriceEntity>): Card = Card(
     variants = variants,
     prices = prices.map(CardPriceEntity::toPrice),
     setTotal = setTotal,
+    fallbackImageUrl = fallbackImageUrl,
 )
 
 fun CardListEntity.toList() = CardList(id, name, kind, createdAt)

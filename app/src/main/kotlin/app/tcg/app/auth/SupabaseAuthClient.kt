@@ -80,6 +80,36 @@ class SupabaseAuthClient(
         }
     }
 
+    /**
+     * Calls the erasure RPC. The server derives the owner from the bearer token, so no
+     * account id travels in the body. A success invalidates the credential server-side.
+     */
+    override suspend fun deleteAccount(accessToken: String) {
+        val response = try {
+            httpClient.post("$baseUrl$REST_PATH/rpc/$DELETE_ACCOUNT_RPC") {
+                contentType(ContentType.Application.Json)
+                header("apikey", apiKey)
+                header(HttpHeaders.Authorization, "Bearer $accessToken")
+                setBody("{}")
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            throw AuthRemoteException(AuthError.Network, error.message ?: "Sem conexão")
+        }
+        if (response.status.isSuccess()) return
+
+        val text = try {
+            response.bodyAsText()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            ""
+        }
+        val parsed = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
+        throw AuthRemoteException(mapError(response.status, parsed), text.ifBlank { "Falha ao excluir a conta" })
+    }
+
     private suspend fun post(path: String, body: String): JsonObject {
         val response = try {
             httpClient.post("$baseUrl$path") {
@@ -148,6 +178,8 @@ class SupabaseAuthClient(
 
     private companion object {
         const val AUTH_PATH = "/auth/v1"
+        const val REST_PATH = "/rest/v1"
+        const val DELETE_ACCOUNT_RPC = "delete_my_account"
         const val DEFAULT_EXPIRES_IN = 3600L
     }
 }

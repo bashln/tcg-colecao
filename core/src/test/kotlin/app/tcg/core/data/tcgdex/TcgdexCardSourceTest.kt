@@ -154,6 +154,7 @@ class TcgdexCardSourceTest {
             "https://tcgplayer-cdn.tcgplayer.com/product/704879_400w.jpg",
             card.imageUrl,
         )
+        assertNull(card.fallbackImageUrl)
     }
 
     @Test
@@ -162,6 +163,10 @@ class TcgdexCardSourceTest {
 
         assertTrue(card.imageUrl!!.startsWith("https://assets.tcgdex.net/"), card.imageUrl)
         assertTrue(card.imageUrl!!.endsWith("/high.webp"), card.imageUrl)
+        assertEquals(
+            "https://tcgplayer-cdn.tcgplayer.com/product/219333_400w.jpg",
+            card.fallbackImageUrl,
+        )
     }
 
     @Test

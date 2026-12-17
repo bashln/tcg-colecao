@@ -60,6 +60,19 @@ test('an HTTP failure becomes an unavailable result with the connection message'
   assert.match((result as { message: string }).message, /Verifique a conexão/)
 })
 
+test('a one-digit collector number searches by number instead of being rejected as short', async () => {
+  const calls = stubFetch(() => json([card]))
+  const oneDigit = await searchCatalog('4')
+  assert.equal(oneDigit.kind, 'complete')
+  assert.equal(calls.length, 1)
+  assert.match(calls[0] ?? '', /localId=4/)
+
+  const shortNameCalls = stubFetch(() => json([]))
+  const shortName = await searchCatalog('a')
+  assert.equal(shortName.kind, 'unavailable')
+  assert.equal(shortNameCalls.length, 0)
+})
+
 test('a response that is not a list is unavailable instead of an empty catalog', async () => {
   stubFetch(() => json({ cards: [] }))
 
@@ -256,6 +269,23 @@ test('a brief with no catalog image and no TCGplayer product id has no image', (
   const parsed = parseCatalogCard({ id: 'mep-081', localId: '081', name: 'Mega Greninja ex' })
 
   assert.equal(parsed?.imageUrl, null)
+  assert.equal(parsed?.fallbackImageUrl, null)
+})
+
+test('a card with both catalog and TCGplayer images keeps the TCGplayer image as fallback', () => {
+  const parsed = parseCatalogCard({
+    id: 'swsh3-136',
+    localId: '136',
+    name: 'Furret',
+    image: 'https://assets.tcgdex.net/pt/swsh/swsh3/136',
+    variants_detailed: [{
+      type: 'normal',
+      pricing: { tcgplayer: { normal: { productId: 219333, marketPrice: 0.27 } } },
+    }],
+  })
+
+  assert.equal(parsed?.imageUrl, 'https://assets.tcgdex.net/pt/swsh/swsh3/136/high.webp')
+  assert.equal(parsed?.fallbackImageUrl, 'https://tcgplayer-cdn.tcgplayer.com/product/219333_400w.jpg')
 })
 
 test('zero TCGplayer market price produces no quote', () => {

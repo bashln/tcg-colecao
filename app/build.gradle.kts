@@ -1,3 +1,6 @@
+import org.gradle.api.tasks.Sync
+import org.gradle.api.tasks.testing.Test
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -120,6 +123,16 @@ kotlin {
     jvmToolchain(17)
 }
 
+// O Robolectric baixa o android-all do Maven Central durante o teste, e esse
+// download intermitente já quebrou suítes inteiras no CI. O Gradle resolve o JAR
+// pelo cache do setup-gradle e roda os testes em modo offline.
+val robolectricRuntime by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+    description = "JAR android-all usado pelo Robolectric em modo offline."
+}
+
 dependencies {
     implementation(project(":core"))
 
@@ -163,4 +176,21 @@ dependencies {
     testImplementation(libs.ktor.client.mock)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
+
+    add(robolectricRuntime.name, libs.robolectric.android.all)
+}
+
+val prepareRobolectricRuntime = tasks.register<Sync>("prepareRobolectricRuntime") {
+    from(robolectricRuntime)
+    into(layout.buildDirectory.dir("robolectric-runtime"))
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(prepareRobolectricRuntime)
+    inputs.files(robolectricRuntime)
+    systemProperty("robolectric.offline", "true")
+    systemProperty(
+        "robolectric.dependency.dir",
+        layout.buildDirectory.dir("robolectric-runtime").get().asFile.absolutePath,
+    )
 }

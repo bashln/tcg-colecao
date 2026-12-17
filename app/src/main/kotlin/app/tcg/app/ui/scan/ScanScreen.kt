@@ -86,6 +86,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tcg.app.R
+import app.tcg.app.ui.components.CardImage
 import app.tcg.app.ui.components.ErrorBanner
 import app.tcg.app.ui.components.SectionHeader
 import app.tcg.app.ui.components.formatMoney
@@ -94,7 +95,6 @@ import app.tcg.core.data.ligapokemon.LigaPokemonUrl
 import app.tcg.core.domain.model.Card
 import app.tcg.core.domain.model.PriceSource
 import app.tcg.core.domain.valuation.Valuation
-import coil.compose.AsyncImage
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -573,8 +573,8 @@ private fun BatchQuickAddCard(
                         .background(MaterialTheme.colorScheme.surface),
                     contentAlignment = Alignment.Center,
                 ) {
-                    AsyncImage(
-                        model = card.imageUrl,
+                    CardImage(
+                        card = card,
                         contentDescription = card.name,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize().padding(4.dp),
@@ -719,8 +719,8 @@ private fun ScanComparison(capturedBitmap: Bitmap, matchedCard: Card) {
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.scan_match_label), style = MaterialTheme.typography.labelMedium)
-                    AsyncImage(
-                        model = matchedCard.imageUrl,
+                    CardImage(
+                        card = matchedCard,
                         contentDescription = stringResource(R.string.scan_match_image_cd, matchedCard.name),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxWidth().height(160.dp),
@@ -940,8 +940,8 @@ private fun CandidateCard(card: Card, onClick: () -> Unit) {
                     .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
-                AsyncImage(
-                    model = card.imageUrl,
+                CardImage(
+                    card = card,
                     contentDescription = stringResource(R.string.cd_card_image),
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize().padding(4.dp),

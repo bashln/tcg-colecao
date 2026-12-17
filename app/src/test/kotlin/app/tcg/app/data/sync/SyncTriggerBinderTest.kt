@@ -1,5 +1,9 @@
 package app.tcg.app.data.sync
 
+import app.tcg.app.testutil.testCard
+import app.tcg.app.testutil.testEntry
+import app.tcg.app.testutil.testPrice
+import app.tcg.core.domain.model.CollectionEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -102,6 +106,33 @@ class SyncTriggerBinderTest {
 
         job.cancel()
         assertEquals(listOf("network"), fired)
+    }
+
+    @Test
+    fun `a price-only emission does not fire onLocalWrite while an item change does`() = runTest {
+        val entry = testEntry(testCard("a", prices = listOf(testPrice(3.0))))
+        val entries = MutableStateFlow<List<CollectionEntry>>(listOf(entry))
+        val fired = mutableListOf<String>()
+        val binder = SyncTriggerBinder(
+            collectionWrites = collectionWriteItems(entries),
+            isForeground = MutableStateFlow(true),
+            networkAvailable = MutableStateFlow(true),
+            onLocalWrite = { fired += "write" },
+            onForeground = { fired += "foreground" },
+            onNetworkAvailable = { fired += "network" },
+        )
+        val job = startBinder(binder)
+        runCurrent()
+
+        entries.value = listOf(entry.copy(card = entry.card.copy(prices = listOf(testPrice(5.0)))))
+        runCurrent()
+        assertTrue("price-only change must not trigger sync", fired.isEmpty())
+
+        entries.value = listOf(entry.copy(item = entry.item.copy(quantity = 2)))
+        runCurrent()
+
+        job.cancel()
+        assertEquals(listOf("write"), fired)
     }
 
     private fun CoroutineScope.startBinder(binder: SyncTriggerBinder) = launch { binder.bind() }

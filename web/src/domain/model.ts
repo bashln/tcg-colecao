@@ -3,12 +3,14 @@ export type ItemId = string & { readonly __brand: 'ItemId' }
 
 export const VARIANTS = ['NORMAL', 'HOLOFOIL', 'REVERSE_HOLOFOIL', 'FIRST_EDITION', 'PROMO'] as const
 export const CONDITIONS = ['NEAR_MINT', 'LIGHTLY_PLAYED', 'MODERATELY_PLAYED', 'HEAVILY_PLAYED', 'DAMAGED'] as const
-export const CURRENCIES = ['USD', 'EUR'] as const
+export const CURRENCIES = ['USD', 'EUR', 'BRL'] as const
+export const ESTIMATE_CURRENCIES = ['USD', 'EUR'] as const
 
 export type CardVariant = typeof VARIANTS[number]
 export type Condition = typeof CONDITIONS[number]
 export type Currency = typeof CURRENCIES[number]
-export type PriceSource = 'TCGPLAYER' | 'CARDMARKET'
+export type EstimateCurrency = typeof ESTIMATE_CURRENCIES[number]
+export type PriceSource = 'TCGPLAYER' | 'CARDMARKET' | 'LIGAPOKEMON'
 
 export interface Money {
   amount: number
@@ -28,6 +30,7 @@ export interface CardSummary {
   setName: string
   collectorNumber: string
   imageUrl: string | null
+  fallbackImageUrl?: string | null
   variants: CardVariant[]
   prices: MarketQuote[]
   setTotal: number | null
@@ -143,7 +146,7 @@ export function draftFromItem(item: CollectionItem): ItemDraft {
     variant: item.variant,
     condition: item.condition,
     paidAmount: item.pricePaid === null ? '' : item.pricePaid.amount.toFixed(2).replace('.', ','),
-    paidCurrency: item.pricePaid?.currency ?? 'USD',
+    paidCurrency: item.pricePaid?.currency ?? 'BRL',
   }
 }
 
@@ -153,7 +156,7 @@ export function emptyDraft(card: CardSummary): ItemDraft {
     variant: card.variants[0] ?? 'NORMAL',
     condition: 'NEAR_MINT',
     paidAmount: '',
-    paidCurrency: 'USD',
+    paidCurrency: 'BRL',
   }
 }
 
@@ -178,12 +181,12 @@ function quoteKey(quote: MarketQuote): string {
   return `${quote.source}\u001f${quote.variant}`
 }
 
-export function quoteFor(card: CardSummary, variant: CardVariant, currency: Currency): MarketQuote | null {
+export function quoteFor(card: CardSummary, variant: CardVariant, currency: EstimateCurrency): MarketQuote | null {
   const source = currency === 'USD' ? 'TCGPLAYER' : 'CARDMARKET'
   return card.prices.find((quote) => quote.variant === variant && quote.source === source && quote.currency === currency) ?? null
 }
 
-export function collectionEstimate(entries: CollectionEntry[], currency: Currency): { amount: number | null; pricedUnits: number; missingUnits: number } {
+export function collectionEstimate(entries: CollectionEntry[], currency: EstimateCurrency): { amount: number | null; pricedUnits: number; missingUnits: number } {
   let amount = 0
   let pricedUnits = 0
   let missingUnits = 0

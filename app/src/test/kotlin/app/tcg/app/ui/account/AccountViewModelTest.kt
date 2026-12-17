@@ -60,6 +60,9 @@ class AccountViewModelTest {
         var signUpError: AuthError? = null
         var gate: CompletableDeferred<Unit>? = null
         val signedOutTokens = mutableListOf<String>()
+        var deleteError: AuthError? = null
+        var deleteGate: CompletableDeferred<Unit>? = null
+        val deletedTokens = mutableListOf<String>()
 
         override suspend fun signUp(email: String, password: String): RemoteAuth {
             gate?.await()
@@ -77,6 +80,12 @@ class AccountViewModelTest {
 
         override suspend fun signOut(accessToken: String) {
             signedOutTokens += accessToken
+        }
+
+        override suspend fun deleteAccount(accessToken: String) {
+            deleteGate?.await()
+            deleteError?.let { throw AuthRemoteException(it, "delete") }
+            deletedTokens += accessToken
         }
     }
 
@@ -479,6 +488,55 @@ class AccountViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, syncNowCalls)
+    }
+
+    @Test
+    fun `deleting the account unlinks sync, signs out, and keeps the local collection`() = runTest {
+        remote.signInSession = userA
+        signInAs("a@example.com")
+
+        vm.deleteAccount()
+        advanceUntilIdle()
+
+        assertFalse("a deleted account must not stay signed in", vm.state.value.signedIn)
+        assertEquals("sync binding must be cleared", 1, unlinked)
+        assertEquals(listOf("at-a"), remote.deletedTokens)
+        assertNull(vm.state.value.error)
+        assertTrue("the person must be told the local collection stayed", !vm.state.value.notice.isNullOrBlank())
+        assertFalse(vm.state.value.deleting)
+    }
+
+    @Test
+    fun `deletion reports progress while the server call is in flight`() = runTest {
+        remote.signInSession = userA
+        signInAs("a@example.com")
+        remote.deleteGate = CompletableDeferred()
+
+        vm.deleteAccount()
+        runCurrent()
+
+        assertTrue("the confirmation button must show progress", vm.state.value.deleting)
+        assertEquals(0, unlinked)
+
+        remote.deleteGate?.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(vm.state.value.deleting)
+    }
+
+    @Test
+    fun `failed deletion keeps the account, the binding, and reports the failure`() = runTest {
+        remote.signInSession = userA
+        remote.deleteError = AuthError.Network
+        signInAs("a@example.com")
+
+        vm.deleteAccount()
+        advanceUntilIdle()
+
+        assertTrue("a failure must not sign the person out", vm.state.value.signedIn)
+        assertEquals(AccountError.NETWORK, vm.state.value.error)
+        assertEquals(0, unlinked)
+        assertNull(vm.state.value.notice)
+        assertTrue(remote.deletedTokens.isEmpty())
     }
 
     @Test
