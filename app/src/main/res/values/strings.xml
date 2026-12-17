@@ -79,6 +79,15 @@
     <string name="web_discovery_retry">Tentar novamente</string>
     <string name="web_discovery_viewport_cd">Janela de verificação da página</string>
 
+    <string name="liga_batch_title">Atualizar preços (LigaPokémon)</string>
+    <string name="liga_batch_progress">Carta %1$d de %2$d · %3$s</string>
+    <string name="liga_batch_counts">%1$d atualizadas · %2$d sem cotação · %3$d falhas</string>
+    <string name="liga_batch_loading">Buscando cotação na LigaPokémon…</string>
+    <string name="liga_batch_verifying">O site pediu verificação. Conclua acima para continuar a atualização das demais cartas.</string>
+    <string name="liga_batch_skip">Pular</string>
+    <string name="liga_batch_done">%1$d de %2$d cartas atualizadas na LigaPokémon.</string>
+    <string name="liga_batch_done_details">Sem cotação: %1$d · Falhas: %2$d</string>
+
     <string name="detail_attacks">Ataques</string>
     <string name="detail_prices">Preços</string>
     <string name="detail_variant">Variante</string>

@@ -172,6 +172,47 @@ class WebDiscoveryTest {
     }
 
     @Test
+    fun returns_null_early_when_page_settled_without_payload() = runTest {
+        val phases = mutableListOf<WebDiscoveryPhase>()
+
+        val result = awaitWebDiscovery<String>(
+            timeoutMs = 75_000L,
+            retryDelayMs = 1_000L,
+            settledTimeoutMs = 3_000L,
+            onPhase = { phases += it },
+        ) {
+            WebDiscoveryProbe.PageSettled
+        }
+
+        assertNull(result)
+        assertEquals(3_000L, currentTime)
+        assertEquals(listOf(WebDiscoveryPhase.LOADING), phases)
+    }
+
+    @Test
+    fun resets_settled_window_when_challenge_appears() = runTest {
+        val phases = mutableListOf<WebDiscoveryPhase>()
+        var probes = 0
+
+        val result = awaitWebDiscovery(
+            timeoutMs = 30_000L,
+            retryDelayMs = 1_000L,
+            settledTimeoutMs = 3_000L,
+            onPhase = { phases += it },
+        ) {
+            probes += 1
+            when {
+                probes <= 2 -> WebDiscoveryProbe.PageSettled
+                probes <= 6 -> WebDiscoveryProbe.ChallengeDetected
+                else -> WebDiscoveryProbe.Ready("R\$ 18,00")
+            }
+        }
+
+        assertEquals("R\$ 18,00", result)
+        assertEquals(listOf(WebDiscoveryPhase.LOADING, WebDiscoveryPhase.VERIFYING), phases)
+    }
+
+    @Test
     fun anti_bot_detector_returns_false_for_normal_pages_and_blanks() {
         assertFalse(
             AntiBotDetector.isChallenge(

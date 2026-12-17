@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.tcg.app.R
 import app.tcg.app.data.backup.BackupStatus
 import app.tcg.app.data.backup.BackupEncryption
+import app.tcg.app.ui.card.LigaBatchPriceDialog
 import app.tcg.app.ui.components.BreakdownRow
 import app.tcg.app.ui.components.CollectionKeyNumbers
 import app.tcg.app.ui.components.EmptyState
@@ -233,6 +234,14 @@ fun ProfileScreen(
                     Text(stringResource(R.string.common_cancel))
                 }
             },
+        )
+    }
+
+    state.ligaBatchTargets?.let { targets ->
+        LigaBatchPriceDialog(
+            targets = targets,
+            onQuoteFound = viewModel::saveLigaBatchQuote,
+            onComplete = viewModel::finishLigaBatchRefresh,
         )
     }
 

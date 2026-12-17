@@ -52,6 +52,20 @@ class WebDiscoveryDialogTest {
     }
 
     @Test
+    fun returns_pending_when_page_is_marked_stale() {
+        val raw = """{"payload":"42.50","title":"LigaPokémon","body":"Preço médio","widget":false,"readyState":"complete","href":"https://www.ligapokemon.com.br/?view=cards/card","stale":true}"""
+
+        assertEquals(WebDiscoveryProbe.Pending, parseProbeSnapshot(raw) { it.toDoubleOrNull() })
+    }
+
+    @Test
+    fun returns_page_settled_when_https_page_completed_without_challenge() {
+        val raw = """{"payload":"","title":"LigaPokémon","body":"Nenhuma carta encontrada","widget":false,"readyState":"complete","href":"https://www.ligapokemon.com.br/?view=cards/card","stale":false}"""
+
+        assertEquals(WebDiscoveryProbe.PageSettled, parseProbeSnapshot(raw) { it.toDoubleOrNull() })
+    }
+
+    @Test
     fun build_probe_script_wraps_expression_and_queries_turnstile_markers() {
         val script = buildProbeScript("window.__quote")
 

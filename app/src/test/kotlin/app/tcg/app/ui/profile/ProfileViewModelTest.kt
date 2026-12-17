@@ -1,6 +1,8 @@
 package app.tcg.app.ui.profile
 
+import android.content.Context
 import android.net.Uri
+import androidx.test.core.app.ApplicationProvider
 import app.tcg.app.data.backup.BackupStatus
 import app.tcg.app.data.backup.CollectionBackup
 import app.tcg.app.data.backup.ImportLocalState
@@ -9,14 +11,24 @@ import app.tcg.app.data.backup.ImportResult
 import app.tcg.app.data.backup.ImportSummary
 import app.tcg.app.data.backup.ImportTicket
 import app.tcg.app.data.backup.ValidatedWebBackup
+import app.tcg.app.data.preferences.AppPreferences
 import app.tcg.app.testutil.FakeCollectionRepository
 import app.tcg.app.testutil.MainDispatcherRule
 import app.tcg.app.testutil.testCard
 import app.tcg.app.testutil.testEntry
 import app.tcg.app.testutil.testPrice
+import app.tcg.core.data.ligapokemon.LigaBatchSummary
+import app.tcg.core.data.ligapokemon.LigaQuote
+import app.tcg.core.data.repository.CardRepository
+import app.tcg.core.data.repository.PriceRefreshReport
+import app.tcg.core.data.repository.SetCatalogResult
+import app.tcg.core.domain.model.Card
+import app.tcg.core.domain.model.CardPrice
+import app.tcg.core.domain.model.CardVariant
 import app.tcg.core.domain.model.Condition
 import app.tcg.core.domain.model.Currency
 import app.tcg.core.domain.model.Money
+import app.tcg.core.domain.model.PriceSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -156,5 +168,81 @@ class ProfileViewModelTest {
 
         assertNull(viewModel.state.value.activePreview)
         assertEquals("Arquivo corrompido", viewModel.state.value.previewError)
+    }
+
+    @Test
+    fun refresh_prices_with_liga_opens_batch_targets_and_saves_quotes() = runTest {
+        val pricedCard = testCard(
+            "a",
+            name = "Bulbasaur",
+            prices = listOf(testPrice(0.58, source = PriceSource.LIGAPOKEMON, currency = Currency.BRL)),
+        )
+        val unpricedCard = testCard("b", name = "Pikachu", prices = emptyList())
+        val collectionRepo = FakeCollectionRepository(
+            listOf(
+                testEntry(pricedCard),
+                testEntry(unpricedCard),
+            ),
+        )
+        val savedCalls = mutableListOf<Triple<String, CardVariant, Double>>()
+        val fakeCardRepo = object : CardRepository {
+            override suspend fun searchByName(name: String): List<Card> = emptyList()
+            override suspend fun searchByNumber(setId: String?, collectorNumber: String): List<Card> = emptyList()
+            override suspend fun searchByNumbers(collectorNumbers: Set<String>): List<Card> = emptyList()
+            override suspend fun getCard(id: String): Card? = null
+            override suspend fun getSetCatalog(setId: String): SetCatalogResult = SetCatalogResult.Unavailable
+            override suspend fun refreshPrices(cardIds: List<String>): PriceRefreshReport =
+                error("API refresh must not run when LigaPokémon is selected")
+
+            override suspend fun saveCardPrice(
+                cardId: String,
+                source: PriceSource,
+                variant: CardVariant,
+                marketPrice: Double,
+            ) {
+                savedCalls += Triple(cardId, variant, marketPrice)
+            }
+        }
+        val sharedPrefs = ApplicationProvider.getApplicationContext<Context>()
+            .getSharedPreferences("profile_vm_test_prefs", Context.MODE_PRIVATE)
+        val prefs = AppPreferences(sharedPrefs).apply {
+            setPriceSource(PriceSource.LIGAPOKEMON)
+        }
+        val viewModel = ProfileViewModel(
+            repository = collectionRepo,
+            preferences = prefs,
+            cardRepository = fakeCardRepo,
+        )
+        advanceUntilIdle()
+
+        viewModel.refreshPrices()
+        advanceUntilIdle()
+
+        val targets = requireNotNull(viewModel.state.value.ligaBatchTargets)
+        assertEquals(listOf("b", "a"), targets.map { it.card.id })
+
+        val covered = viewModel.saveLigaBatchQuote(targets.first(), LigaQuote(normalMedium = 12.50, foilMedium = null))
+        assertTrue(covered)
+        assertEquals(listOf(Triple("b", CardVariant.NORMAL, 12.50)), savedCalls)
+
+        viewModel.finishLigaBatchRefresh(
+            LigaBatchSummary(total = 2, updated = 2, missingQuote = 0, failed = 0, cancelled = false),
+        )
+        advanceUntilIdle()
+
+        assertNull(viewModel.state.value.ligaBatchTargets)
+        assertEquals("LigaPokémon: 2 de 2 cartas atualizadas.", viewModel.state.value.refreshPricesMessage)
+    }
+
+    @Test
+    fun format_liga_batch_summary_reports_partial_and_cancelled_runs_honestly() {
+        assertEquals(
+            "LigaPokémon: 20 de 25 cartas atualizadas (4 sem cotação, 1 com falha).",
+            formatLigaBatchSummary(LigaBatchSummary(total = 25, updated = 20, missingQuote = 4, failed = 1, cancelled = false)),
+        )
+        assertEquals(
+            "Atualização interrompida: 12 de 25 cartas atualizadas.",
+            formatLigaBatchSummary(LigaBatchSummary(total = 25, updated = 12, missingQuote = 1, failed = 0, cancelled = true)),
+        )
     }
 }
