@@ -1,5 +1,5 @@
 #!/bin/sh
-# ci roda localmente as mesmas verificações dos workflows ci.yml e android.yml.
+# ci roda localmente as mesmas verificações do workflow ci.yml.
 # Uso: bin/ci [all|android|web|supabase]
 set -eu
 

@@ -143,8 +143,8 @@ Sem keystore, o empacotamento de release falha com
 assinado com a chave de debug nunca recebe atualização de uma release real,
 porque o Android recusa a troca de assinatura. Para gerar um APK de teste
 assinado com debug, use `TCG_ALLOW_DEBUG_SIGNING=1`. Esse APK não serve para
-distribuição. O workflow `android.yml` roda `assembleRelease` sem keystore e
-exige essa falha, para o guard não regredir.
+distribuição. O job `android` do workflow `ci.yml` roda `assembleRelease` sem
+keystore e exige essa falha, para o guard não regredir.
 
 As variáveis `TCG_KEYSTORE_PATH`, `TCG_KEYSTORE_PASSWORD`, `TCG_KEY_ALIAS` e
 `TCG_KEY_PASSWORD` habilitam a assinatura real. Sem `TCG_VERSION_NAME` e
